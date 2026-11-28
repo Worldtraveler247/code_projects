@@ -109,6 +109,8 @@
   #modebtn:hover{background:#1d1a12}
   #resetbtn{cursor:pointer;color:#ff7b72;border-color:#ff7b72;font:inherit}
   #resetbtn:hover{background:#221418}
+  #themebtn{cursor:pointer;color:var(--amber);border-color:var(--amber);font:inherit}
+  #themebtn:hover{background:#1d1a12}
   .stepper{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
   .stepper .slabel{color:var(--dim);font-size:12px;margin-right:4px}
   .schip{border:1px solid var(--line);background:#000;color:var(--dim);padding:3px 9px;font-size:12px;cursor:pointer}
@@ -210,9 +212,109 @@
     h1{font-size:16px;margin-bottom:2px}
     .keys{display:none}
   }
+  /* ===== Light ("white") theme: toggled from the header, saved in this browser. Dark stays the default. ===== */
+  body.light{
+    --bg:#ffffff; --panel:#f6f6f4; --panel2:#eeeeea; --line:#c8c8c2;
+    --text:#1c1c1c; --dim:#5f5f5a; --red:#d40000; --green:#1a7f37;
+    --amber:#8a5d00; --bad:#cf222e; --cyan:#0a6d7c;
+  }
+  body.light ::selection{background:#b6d6fe;color:#000}
+  body.light header{background:#ffffff}
+  body.light .pill{background:#ffffff}
+  body.light .pill.timeup{color:#cf222e;border-color:#cf222e}
+  body.light .pill.qdone{color:#1a7f37;border-color:#1a7f37}
+  body.light #pacebar{background:#f6f8fa}
+  body.light #ttybar{background:#f0f0ec}
+  body.light nav{scrollbar-color:#c8c8c2 #f0f0ec}
+  body.light nav::-webkit-scrollbar-thumb{background:#c8c8c2}
+  body.light nav::-webkit-scrollbar-track{background:#f0f0ec}
+  body.light .qitem small{color:#8a8a84}
+  body.light .qitem.current{background:#e8e8e4;color:#000}
+  body.light .qitem:hover{background:#eeeeea}
+  body.light .navnote{color:#8a8a84}
+  body.light h1{color:#000}
+  body.light .spec{background:#fdfdfa}
+  body.light .spec b{color:#000}
+  body.light .spec code{background:#eeeeea}
+  body.light .filehead{background:#f6f6f4}
+  body.light .filehead .cmd{color:#000}
+  body.light .filehead .lang{color:#8a8a84}
+  body.light .vimedit{background:#ffffff}
+  body.light .gutter{background:#fafaf8;color:#6a6a64;border-right-color:#e2e2dc}
+  body.light .hl-line{background:rgba(0,0,0,.05)}
+  body.light .hl-col{background:rgba(0,0,0,.035)}
+  body.light textarea::placeholder{color:#a8a8a2}
+  body.light textarea{caret-color:#000}
+  body.light .tk-key{color:#0550ae}
+  body.light .tk-colon{color:#cf222e}
+  body.light .tk-str{color:#0a3069}
+  body.light .tk-jinja{color:#8250df}
+  body.light .tk-num{color:#0550ae}
+  body.light .tk-bool{color:#0550ae}
+  body.light .tk-com{color:#6e7781}
+  body.light .tk-dash{color:#cf222e}
+  body.light .tk-doc{color:#cf222e}
+  body.light .tk-cmd{color:#0550ae}
+  body.light .tk-mod{color:#8250df}
+  body.light .tk-flag{color:#0550ae}
+  body.light .tk-kw{color:#cf222e}
+  body.light .tk-opt{color:#0550ae}
+  body.light .statusline{background:#f0f0ec;color:#222222}
+  body.light .cmdinput{background:#ffffff;color:#111111}
+  body.light .stab{background:#f6f6f4}
+  body.light .stab.on{color:#000}
+  body.light .term{background:#fdfdfa;color:#22331f}
+  body.light .term .tc{color:#000}
+  body.light .term .terr{color:#b02a1e}
+  body.light .term .cbad{color:#b02a1e}
+  body.light .term .cok{color:#1a7f37}
+  body.light .term .cchg{color:#9a6a00}
+  body.light .term .cskip{color:#0a7ea4}
+  body.light .tablist{background:#fdfdfa}
+  body.light .hbtn{background:#f6f6f4}
+  body.light .hintbox{background:#fff8e1;color:#6b5510}
+  body.light .audiobox{background:#eef7f8}
+  body.light #modebtn:hover{background:#fff3d6}
+  body.light #themebtn:hover{background:#fff3d6}
+  body.light #resetbtn:hover{background:#fdecec}
+  body.light .schip{background:#ffffff}
+  body.light .schip.current{background:#e8e8e4;color:#000}
+  body.light .pbar{background:#e5e5e0}
+  body.light .lockstage{background:#fff8e1}
+  body.light .answerbox{background:#fdf1f1}
+  body.light .ansfile pre{color:#1c1c1c}
+  body.light .ansfile pre.ansgut{color:#8a8a84;border-right-color:#dddddd}
+  body.light .copybtn{background:#f0f0ec;color:#222222}
+  body.light .feedback{background:#fdfdfa}
+  body.light .feedback.bad{color:#7a1f1f}
+  body.light .feedback.good{color:#14532d}
+  body.light .explain{background:#fdfdfa}
+  body.light .explain h4{color:#000}
+  body.light .explain code{background:#eeeeea}
+  body.light .explain .tie{background:#f6f6f4}
+  body.light .seniorbox{background:#fffaf0}
+  body.light .seniorbox .seniorhead{color:#000}
+  body.light .seniorbox code{background:#f3e9d2}
+  body.light .prebox{background:#f0fbfc}
+  body.light .prebox .prehead{color:#000}
+  body.light .prebox code{background:#dff2f4}
+  body.light .undbox{background:#f2fbf4}
+  body.light .undbox .undhead{color:#000}
+  body.light .undbox code{background:#e2f3e7}
+  body.light .mapbox{background:#f7f2fc}
+  body.light .mapbox code{background:#ece1fa;color:#5b21a8}
+  body.light .mapbox .maptab th,body.light .mapbox .maptab td{border-color:#cfc4e3}
+  body.light .mapbox .maptab th{color:#000;background:#ece4f7}
+  body.light .diffbox{background:#fdf2f7}
+  body.light .diffbox code{background:#fbe4ef;color:#9d1c5c}
+  body.light .finish{background:#fdfdfa}
+  body.light footer{color:#8a8a84}
+  body.light .keys .n{color:#000}
+  body.light .hbtn.qreset.armed{background:#f8d7da;color:#7a1f1f}
 </style>
 </head>
 <body>
+<script>try{if(localStorage.getItem("rhce-theme")==="light")document.body.classList.add("light")}catch(e){}</script>
 <header>
   <div class="title">EX294 <span>SYNTAX TRAINER</span></div>
   <div class="pill">[student@controller ~/ansible]$</div>
@@ -221,6 +323,7 @@
   <div class="pill">passed: <b id="score">0 / 9</b></div>
   <button class="pill" id="modebtn" title="Guided: inside each question, a step unlocks when the step before it passes. Practice: everything open, jump anywhere.">mode: GUIDED</button>
   <button class="pill" id="resetbtn" title="Reset the whole game: every passed step goes back to not-done, all green clears, and you start again from the top.">↺ reset</button>
+  <button class="pill" id="themebtn" title="Switch the whole trainer between the original dark theme and a light white theme. Your choice is saved in this browser.">theme: DARK</button>
 </header>
 <div id="ttybar">Guided mode walks each question in order — pass a step to unlock the next one inside that question. Questions themselves stay open: start any question from the list. Flip the mode toggle up top to Practice if you want to jump anywhere. Your passes are saved in this browser. &nbsp;[Ctrl+Enter or F2] check &nbsp;[Alt+↑/↓] switch file &nbsp;[Alt+→] next &nbsp;[Alt+←] previous &nbsp;::&nbsp; grading follows the real system — any valid syntax that produces the required result passes</div>
 <div id="pacebar"><b>Real EX294 pace (240 min): 240 ÷ 16 = 15 minutes per question exactly.</b> This trainer trains you faster: your Practice Exam 1 budget is 150 minutes (~9:22 per question), so the ⏱ timer in the header counts down from <b>9:00 per question</b> — it runs across every step of the question you are in, freezes when the question is fully passed, and resets to 9:00 when you move to the next question.</div>
@@ -978,7 +1081,7 @@ const QUESTIONS = [
 {
   id:"Q7", title:"Build a Role from Scratch — Scaffold a Web Server Role, Write Its Tasks and Greeting Template (Hostname + IP from Facts), Deploy and Curl It", sub:"cd /home/student/ansible/roles", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>7. Create and Use a Role to Deploy a Web Server — set up.</b><br>• The new role will be created inside the project's <code>roles</code> directory.<br>• Change into that directory now: <code>/home/student/ansible/roles</code>.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>7. Create and Use a Role to Deploy a Web Server — set up.</b><br>• The new role will be created inside the project's <code>roles</code> directory.<br>• Change into that directory now — either spelling lands in the same place: <code>cd ~/ansible/roles</code> or <code>cd /home/student/ansible/roles</code>.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
     { re:/cd\s+(\/home\/student\/ansible\/roles|~\/ansible\/roles)\/?(\s|$)/, msg:"cd into /home/student/ansible/roles" }
   ]],
@@ -995,7 +1098,7 @@ const QUESTIONS = [
   <p>• A role only resolves if it sits in a directory on the <code>roles_path</code>. Creating it here — alongside <code>balancer</code> and <code>phpinfo</code> — puts your hand-written role in exactly the same place as the downloaded ones, so playbooks treat them identically.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
   <p>• <code>cd</code> — change directory, nothing else. This whole question is one step because the step's only product is your position.<br>
-  • <code>/home/student/ansible/roles</code> — an absolute path this time, not ~/ansible: the target is the roles/ directory itself, spelled out in full so there is no ambiguity about where you end up standing. It is the directory Q6 created and stocked.<br>
+  • <code>~/ansible/roles</code> and <code>/home/student/ansible/roles</code> — the same directory spelled two ways. The <code>~</code> is short for your home directory, /home/student, so both cd commands leave you standing in exactly the same place: the roles/ directory Q6 created and stocked. Use whichever spelling you like — both are accepted.<br>
   • Why position is the product: the next step, <code>role init</code>, creates the new role inside whatever directory you are standing in — it takes no destination flag in this flow. Stand in the project root and the apache role is born one level too high, outside the roles/ shelf every playbook searches.<br>
   • <b>Why the exam cares:</b> a role's location is half its identity — a perfectly written role in the wrong directory is indistinguishable from a missing role when the playbook runs. This cd is what makes Q7.1 land in the one place it has to.</p>
   <div class="tie"><b>How it ties in:</b> Q6 filled this directory from Galaxy; Q7.1 adds one you author yourself.</div>`
@@ -2568,7 +2671,7 @@ collections:
   answer:[{ path:"shell", text:"ansible-galaxy role install -r roles/requirements.yml -p roles" }] },
 "Q6.3": { hint:`ansible-galaxy role list — no flags; you are looking for balancer and phpinfo in the output.`,
   answer:[{ path:"shell", text:"ansible-galaxy role list" }] },
-"Q7": { hint:`The full path of the project's roles directory: /home/student/ansible/roles.`,
+"Q7": { hint:`Either spelling of the same directory works: cd ~/ansible/roles or cd /home/student/ansible/roles. The ~ is short for your home directory, /home/student.`,
   answer:[{ path:"shell", text:"cd /home/student/ansible/roles" }] },
 "Q7.1": { hint:`ansible-galaxy role init, followed by the role's name: apache.`,
   answer:[{ path:"shell", text:"ansible-galaxy role init apache" }] },
@@ -6769,6 +6872,14 @@ if (modeBtn) modeBtn.addEventListener("click", () => {
   persistProgress(); syncModeBtn(); renderNav(); renderStage();
 });
 syncModeBtn();
+const themeBtn = gel("themebtn");
+function syncThemeBtn(){ if (themeBtn) themeBtn.textContent = document.body.classList.contains("light") ? "theme: LIGHT" : "theme: DARK"; }
+if (themeBtn) themeBtn.addEventListener("click", () => {
+  const light = document.body.classList.toggle("light");
+  try { localStorage.setItem("rhce-theme", light ? "light" : "dark"); } catch (e) {}
+  syncThemeBtn();
+});
+syncThemeBtn();
 const rstLink = gel("resetprogress");
 if (rstLink) rstLink.addEventListener("click", (e) => { e.preventDefault(); state.done.clear(); state.finished = false; qtReset(); persistProgress(); renderNav(); renderStage(); });
 const rstBtn = gel("resetbtn");
