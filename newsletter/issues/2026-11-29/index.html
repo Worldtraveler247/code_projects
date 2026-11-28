@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Sunday, November 29, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Nov 29, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Sunday, November 29, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Southwest Airlines December 2022 Scheduling Meltdown</h2>
+        
+            
+            <p>Over the Christmas weekend of 2022, Southwest Airlines canceled more than sixteen thousand flights in nine days and stranded over two million passengers — and by day three, the weather wasn't even the main problem anymore. Here's how it actually happened.</p>
+<p>A major winter storm, Storm Elliott, hit on December twenty-first and did what storms do: it canceled flights and pulled crews out of position across the network. Through Christmas, Southwest's cancellation rate tracked roughly with every other major airline dealing with the same storm, around a quarter of its schedule. Then on December twenty-sixth, with the storm already clearing almost everywhere else, Southwest's cancellations spiked past fifty percent while competitors were recovering. That's the tell that something else had broken.</p>
+<p>Walk through the chain. Southwest ran its crew scheduling on two aging, internally built tools instead of the kind of commercial scheduling software most other major carriers used. Those tools had a known history of struggling even in ordinary weather. When thousands of flights canceled at once, the system couldn't keep up with reassigning crews to new aircraft and new routes fast enough — and worse, it didn't reliably reflect which crew members had just been pulled off a canceled flight. So pilots and flight attendants who were actually free to fly were still showing in the system as scheduled on flights that no longer existed, or flagged as past their legal duty-hour limits when they weren't. The only way to untangle that was a phone call to a scheduling help desk that was instantly buried under the volume. The actual root cause: a scheduling system that had never been modernized to handle a network-wide disruption at this scale, running on stale data it had no way to refresh fast enough.</p>
+<p>Here's what held. Southwest's reservation and ticketing system, built on a completely separate platform, never failed — passengers could still be rebooked and refunded once an agent reached them, because that system was isolated from the crew-scheduling failure. That separation kept the meltdown from becoming a total shutdown of the airline's ability to sell and rebook seats at all.</p>
+<p>So what would a senior engineer flag here? First, any system load-tested for a single bad day needs a second test for a multi-day cascading failure, because that's a completely different failure mode than a single spike. Second, when a system's state can go stale faster than it can be corrected by hand, the fix is automated invalidation, not more phone operators. A senior engineer looking at a scheduling or inventory system with this shape would specifically test what happens when the upstream event feed — the thing telling the system what just got canceled — falls behind the actual state of the world, and would build an automated staleness check rather than trusting a human process to catch up during the worst week of the year.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>December 21, 2022</td>
+<td>Winter Storm Elliott hits; Southwest begins storm-driven cancellations in line with other carriers</td>
+</tr>
+<tr>
+<td>December 21–25, 2022</td>
+<td>Southwest cancels roughly 25% of its flights, broadly tracking other airlines' storm-related cancellation rates</td>
+</tr>
+<tr>
+<td>December 26, 2022</td>
+<td>Southwest's cancellation rate spikes past 50% of its schedule even as the storm clears and other airlines recover; reporting at the time (sources differ on the exact daily count) put the figure in the 60–70% range</td>
+</tr>
+<tr>
+<td>December 27, 2022</td>
+<td>It becomes clear weather is no longer the primary driver; Southwest's crew-scheduling systems are identified as unable to re-match crews to aircraft</td>
+</tr>
+<tr>
+<td>December 30, 2022</td>
+<td>Southwest returns to flying close to its normal published schedule</td>
+</tr>
+<tr>
+<td>December 15/18, 2023</td>
+<td>DOT issues consent order (Order 2023-12-11): $140 million civil penalty, the largest DOT consumer-protection penalty ever imposed on an airline (primary: DOT)</td>
+</tr>
+<tr>
+<td>December 5, 2025</td>
+<td>DOT issues Order 2025-12-4, amending the 2023 order and crediting Southwest $11 million for subsequent improvements to on-time performance and completion factor (primary: DOT)</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>No contingency plan existed for a multi-day, network-wide crew-recovery surge of this scale, even though the crew-scheduling tools were known to struggle in routine weather</td>
+<td>CP-2 — Contingency Planning</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The crew-assignment system did not reliably reflect which crew members had just been pulled off canceled flights, so the data driving duty-hour decisions was stale and wrong in real time</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+<tr>
+<td>3</td>
+<td>When the automated system fell behind, the only fallback was a phone-based help desk with no scalable alternate processing path, so it was instantly overwhelmed</td>
+<td>CP-7 — Alternate Processing Site</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The pilots' union had flagged the outdated crew-scheduling technology as a known risk for years before this incident, and it was never remediated</td>
+<td>CA-5 — Plan of Action and Milestones</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Southwest's passenger-facing reservation and ticketing system — built on a separate commercial platform from its internal crew-scheduling tools — never failed during the meltdown. Once an agent could be reached, passengers could still be rebooked and refunded, because that system was architecturally isolated from the crew-scheduling failure. Naming that isolation specifically — &quot;the booking and payment system stayed up because it was never coupled to the broken crew-scheduling system&quot; — is the senior-level detail here: the failure was contained to one domain instead of taking down the airline's entire ability to transact with customers.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.transportation.gov/airconsumer/southwest-order-2023-12-11" target="_blank" rel="noopener noreferrer">DOT — Order 2023-12-11, In the Matter of Southwest Airlines Co. (primary)</a></li>
+<li><a href="https://www.transportation.gov/briefing-room/dot-penalizes-southwest-airlines-140-million-2022-holiday-meltdown" target="_blank" rel="noopener noreferrer">DOT — DOT Penalizes Southwest Airlines $140 Million for 2022 Holiday Meltdown (primary)</a></li>
+<li><a href="https://www.transportation.gov/sites/dot.gov/files/2025-12/Southwest%20Airlines%20-%20Order%202025-12-4.pdf" target="_blank" rel="noopener noreferrer">DOT — Order 2025-12-4, amending the 2023 Southwest consent order (primary)</a></li>
+<li><a href="https://www.commerce.senate.gov/services/files/B8D729EC-5F96-4E8D-A902-F43DA29F2E08" target="_blank" rel="noopener noreferrer">U.S. Senate Committee on Commerce, Science, and Transportation — Southwest Airlines meltdown records (primary/congressional)</a></li>
+<li><a href="https://www.npr.org/2023/12/18/1219906471/southwest-airlines-2022-meltdown-fined-faa" target="_blank" rel="noopener noreferrer">NPR — Southwest will pay a $140 million fine for its meltdown during the 2022 holidays</a></li>
+<li><a href="https://www.npr.org/2022/12/26/1145536902/southwest-cancels-nearly-2-800-flights-in-a-full-blown-meltdown" target="_blank" rel="noopener noreferrer">NPR — Southwest cancels 5,400 flights in less than 48 hours in a 'full-blown meltdown'</a></li>
+<li><a href="https://dallasnews.com/business/airlines/2022/12/30/whats-the-problem-with-southwest-airlines-scheduling-system" target="_blank" rel="noopener noreferrer">The Dallas Morning News — What's the problem with Southwest Airlines' scheduling system?</a></li>
+<li><a href="https://en.wikipedia.org/wiki/2022_Southwest_Airlines_scheduling_crisis" target="_blank" rel="noopener noreferrer">Wikipedia — 2022 Southwest Airlines scheduling crisis</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> Day 73 moves to the identity and credential compromise family — a candidate is the Snowflake customer credential-stuffing campaign, a different identity-focused incident from the ones already covered in this series (Okta, Change Healthcare).</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Deploy 802.1X Port-Based Network Access Control</h2>
+        
+            <h3>The Advice</h3>
+            <p>Require every wired switch port and wireless access point to authenticate a device with 802.1X before that device gets any network access beyond the authentication handshake itself.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Most network defenses assume a device is already on the network and focus on watching what it does from there. Port-based access control stops the problem one step earlier: it decides whether an unknown device gets onto the network at all. Without it, any switch port in a conference room, empty cubicle, or unmonitored wiring closet is an open door. Plug in a laptop, a rogue access point, or a small device dropped during a physical visit, and it can start scanning the internal network immediately, with no credentials required beyond a cable and a jack.</p>
+<p>This is the incident class 802.1X is built to close: unauthorized physical network access, where an attacker's foothold starts not from a stolen password but from a plugged-in cable. The control works by keeping the switch port itself closed. A device connects, but the port only passes 802.1X authentication traffic until the device proves its identity through a certificate or credential checked against a RADIUS server; everything else is dropped until that happens. A compliant laptop authenticates and gets normal access. An unknown device gets nothing.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Turn on 802.1X in monitor mode first.</strong> Most enterprise switches and wireless controllers support a logging-only mode that reports which devices would fail authentication without actually blocking them, so you can find gaps before you break anything.</li>
+<li><strong>Enroll every managed device with a machine certificate or credential</strong>, typically through an existing MDM or PKI system, so authentication happens automatically without end users doing anything.</li>
+<li><strong>Build a fallback path for devices that cannot run 802.1X supplicants</strong> — printers, badge readers, IP phones, IoT sensors — using MAC authentication bypass or a dedicated, segmented VLAN rather than leaving those ports open to anything.</li>
+<li><strong>Move from monitor mode to enforcement port by port</strong>, starting with low-risk areas, and track the exception list so every open port has a documented, reviewed reason.</li>
+<li><strong>Verify it's actually working</strong> by plugging an unauthorized test device into a production port and confirming it gets no network access and generates an authentication-failure alert — not just that a policy exists in the switch configuration.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We don't have budget or appetite for a RADIUS deployment and the IoT and legacy device exceptions will take forever to sort out.&quot; The senior-engineer rebuttal: the exception list is exactly the asset inventory your team needs anyway, and building it is the real work regardless of whether 802.1X enforcement follows. Rolling out in monitor mode first means you find every device that would break before you ever turn on enforcement, so you're not betting the network on a guess. Most environments can authenticate the bulk of managed laptops and desktops quickly; the unmanaged devices that are hardest to onboard are usually the ones riskiest to leave unauthenticated.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://controls-assessment-specification.readthedocs.io/en/stable/control-13/control-13.9.html" target="_blank" rel="noopener noreferrer">CIS Controls v8 Assessment Specification — 13.9: Deploy Port-Level Access Control</a></li>
+<li><a href="https://csf.tools/?p=11206" target="_blank" rel="noopener noreferrer">csf.tools — IA-3: Device Identification and Authentication (NIST SP 800-53 Rev. 5 reference catalog)</a></li>
+<li><a href="https://www.tenable.com/audits/items/DISA_STIG_Cisco_IOS_XE_Switch_L2S_v2r1.audit:f5f72793c9538650b1af3f899dfc3d05" target="_blank" rel="noopener noreferrer">Tenable Audit Reference — DISA STIG Cisco IOS XE Switch L2S: 802.1X port authentication</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Egress Cost as an Architecture Force</h2>
+        
+            
+            <p>Here's something that doesn't show up on any architecture diagram but ends up shaping half the real decisions behind one: it's almost always free to put data into a cloud provider, and it almost always costs you to take data out. That's called egress, and if you don't design around it, it'll design your system for you, by way of the monthly bill.</p>
+<p>In plain English: cloud providers meter data leaving their network — egress — far more aggressively than data arriving at it — ingress, which is usually free. So moving a dataset into AWS costs nothing. Querying that same dataset from a different cloud provider, or shipping a daily copy of it across regions, gets billed per gigabyte, every single time it happens.</p>
+<p>Why does that matter in production? Because it turns &quot;where should this data live&quot; into a cost question, not just a technical one. Teams that get this right price out the recurring egress before they commit to a design — not after the first invoice shows a line item nobody budgeted for. The senior take is this: a junior engineer prices storage and compute. A senior engineer also prices the data movement between them, because that's the number that actually grows every single day the pipeline keeps running.</p>
+<p>Here's the failure mode a senior would flag immediately: someone proposes replicating a database to another region &quot;for redundancy,&quot; and it sounds free because storage is cheap. Nobody prices the ongoing egress on that replication traffic. Six months later, the &quot;safety copy&quot; is costing more every month than the outage it was supposed to prevent.</p>
+<p>Think of it like a storage unit facility that lets you drop boxes off for free, but charges you a fee every single time you drive a box back out through the gate. Moving in costs nothing, so nobody thinks twice about it. But if you need to pull things out of storage every day, those gate fees add up fast — and pretty soon you're deciding to keep your frequently used stuff somewhere closer, just to avoid paying the toll over and over. Cloud data gravity works exactly the same way: it's not that the data is heavy, it's that moving it keeps costing you, so systems end up built around keeping the data and the code that uses it in the same place.</p>
+<p>So here's a natural way to open this at work: &quot;Before we replicate that dataset across regions, have we actually priced out the egress on it?&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Cloud providers meter data leaving their network far more aggressively than data entering it, so a design that looks free on a diagram can carry a recurring egress bill that only shows up on the invoice.</li>
+<li>Egress cost is a big part of why multi-cloud and multi-region designs are harder in practice than in a slide deck — moving the same data repeatedly between providers or regions compounds that cost every time it happens.</li>
+<li>A senior engineer prices egress before committing to a cross-region or cross-cloud data flow, not after the first invoice arrives.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;If storage and compute are so cheap now, why would a senior architect still block a multi-cloud design on egress cost alone?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>A Chinese state-linked hacking group broke into VMware's management console for virtual machines in early September — and Broadcom didn't ship a fix until this month, more than two months later. Two stories today, and both are about what happens in the gap between when attackers find a door and when the vendor finally locks it: a vCenter zero-day used for real espionage, and a CISA catalog addition that's less about one bug and more about what CISA is now demanding you do after you patch.</p>
+<p>Start with VMware. vCenter is the dashboard administrators use to manage entire fleets of virtual machines — lose control of it, and you've lost control of everything running underneath it. According to Google's Threat Intelligence Group, a suspected PRC-nexus espionage actor it tracks as ARMORY CASTLE, formerly known as UNC5221 or Warp Panda, exploited an authentication bypass in vCenter's directory service as a zero-day starting in early September, using a custom tool called BONESAW to create its own administrator account and steal vCenter secrets. Broadcom didn't publish a fix until November 19th, in advisory VMSA-2026-0009, rating the flaw, CVE-2026-123890, a 9.8 out of 10, with no workaround available — patching is the only option. Worth saying out loud: vCenter version 7.0 has no patch at all, because it left support back in October of 2025. My take: a two-month-plus gap between active exploitation and an available patch means patching alone was never going to save you here — the real lesson is that your detection has to assume someone's already inside before the vendor ever tells you they were.</p>
+<p>Which brings us to CISA's November 18th catalog addition — four flaws, but the detail worth your attention isn't the bugs, it's what CISA attached to them. Alongside the usual remediation deadline, CISA invoked Binding Operational Directive 26-04 and ordered federal agencies to run forensic triage on affected Synology, Apache Axis, and REDCap systems — not just patch them, check whether they'd already been compromised. One of the four, a flaw in LiteLLM, the open-source gateway a lot of teams now use to route traffic to multiple AI providers through one interface, shows attackers have stopped treating AI infrastructure as a side project and started treating it as just another target. My read: when a government directive stops saying &quot;patch by this date&quot; and starts saying &quot;assume breach and go look,&quot; that's the clearest signal of how confident they are that exploitation already happened.</p>
+<p>So here's the through-line: in both stories, the patch arrived after the damage, which means the senior move isn't just closing the door — it's checking who already walked through it.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/38017" target="_blank" rel="noopener noreferrer">VMSA-2026-0009 — Broadcom VMware Security Advisory</a> (primary)</li>
+<li><a href="https://cloud.google.com/blog/topics/threat-intelligence/armory-castle-exploits-vsphere" target="_blank" rel="noopener noreferrer">Google Cloud Threat Intelligence — ARMORY CASTLE Exploits vSphere</a> (primary)</li>
+<li><a href="https://www.securityweek.com/newly-patched-vmware-vcenter-flaw-exploited-as-zero-day-by-chinese-apt/" target="_blank" rel="noopener noreferrer">SecurityWeek — Newly Patched VMware vCenter Flaw Exploited as Zero-Day by Chinese APT</a></li>
+<li><a href="https://www.cybersecuritydive.com/news/chinese-espionage-zero-day-flaw-vmware-vcenter/875273/" target="_blank" rel="noopener noreferrer">CyberSecurityDive — Chinese espionage zero-day flaw in VMware vCenter</a></li>
+<li><a href="https://thehackernews.com/2026/11/critical-vmware-vcenter-flaw-cvss-98.html" target="_blank" rel="noopener noreferrer">The Hacker News — Critical VMware vCenter Flaw Lets Network Attackers Bypass Authentication</a></li>
+<li><a href="https://thehackernews.com/2026/11/cisa-warns-of-4-exploited-flaws-linked.html" target="_blank" rel="noopener noreferrer">The Hacker News — CISA Warns of 4 Exploited Flaws Linked to AI Infrastructure Targeting</a> (primary reporting on CISA KEV addition)</li>
+<li><a href="https://securityonline.info/cisa-adds-4-exploited-flaws-kev-synology-litellm/" target="_blank" rel="noopener noreferrer">SecurityOnline — CISA Adds 4 Exploited Flaws to KEV: Synology, LiteLLM, Axis, REDCap</a></li>
+<li><a href="https://dailysecurityreview.com/?p=45999" target="_blank" rel="noopener noreferrer">Daily Security Review — CISA Adds Synology, LiteLLM, Axis and REDCap Flaws to KEV Catalog</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
