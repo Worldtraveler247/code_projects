@@ -624,16 +624,14 @@ const QUESTIONS = [
   <div class="tie"><b>How it ties in:</b> the php stack you just installed on the prod hosts (serverb, serverc) is what Q7's Apache role and Q8's phpinfo role serve content with later. And notice the pattern — one play + guards — because Q8 uses the same trick with <code>group_names</code>.</div>`
 },
 {
-  id:"Q3.1", title:"Run packages.yml", sub:"Syntax-check, then run it", cmd:true,
+  id:"Q3.1", title:"Run packages.yml", sub:"Run it (syntax check optional)", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>3.1. Run the playbook.</b><br>• On the controller, from <code>~/ansible</code>: first run a <b>syntax check</b> on <code>packages.yml</code>, and only if it passes, run the playbook itself.<br>• Chain both steps in <b>one command line</b>, so the run happens only when the check succeeds.<br>• Type the command at the prompt and press <b>Enter</b> to run it.<br>• <b>Navigator works too:</b> <code>ansible-navigator run packages.yml -m stdout --syntax-check && ansible-navigator run packages.yml -m stdout</code> — navigator passes --syntax-check through to the same engine, and Q1's ansible-navigator.yml already sets stdout mode, the execution environment and artifacts off.`,
+  spec:`<b>3.1. Run the playbook.</b><br>• On the controller, from <code>~/ansible</code>: run <code>packages.yml</code> — <code>ansible-playbook packages.yml</code>.<br>• Type the command at the prompt and press <b>Enter</b> to run it.<br>• <b>Optional, and never wrong:</b> check first, then run, chained in <b>one command line</b>: <code>ansible-playbook packages.yml --syntax-check && ansible-playbook packages.yml</code>, so the run happens only when the check succeeds.<br>• <b>Navigator works too:</b> <code>ansible-navigator run packages.yml -m stdout</code> — and Q1's ansible-navigator.yml already sets stdout mode, the execution environment and artifacts off.`,
   checks:[[
-    { re:/ansible-playbook\s+packages\.yml\s+--syntax-check/, msg:"First step: ansible-playbook packages.yml --syntax-check" },
-    { re:/&&/, msg:"The two steps are chained with &&" },
-    { fn:t => { const a = t.search(/--syntax-check/); const b = t.indexOf("&&"); const c = b < 0 ? -1 : t.slice(b).search(/ansible-playbook\s+packages\.yml/); return a >= 0 && b > a && c >= 0; }, msg:"After the &&: ansible-playbook packages.yml again (the real run)" }
+    { fn:t => t.split(/&&|;|\n/).some(seg => /ansible-playbook\s+packages\.yml/.test(seg) && !/--syntax-check/.test(seg)), msg:"Run the playbook: ansible-playbook packages.yml (a --syntax-check chained before it with && is optional, never wrong)" }
   ]],
   explain:`<h2>✅ Q3.1 complete — what you just did</h2>
-  <p>You ran the playbook the exam way: <b>prove it parses, then execute it</b>. <code>--syntax-check</code> makes ansible-playbook load <code>packages.yml</code>, parse the YAML and the play structure, and report errors — without connecting to a single host. Ten seconds of insurance against burning exam minutes on a typo.</p>
+  <p>You ran the playbook, and that is the whole job of this step. If you chained a <code>--syntax-check</code> in front of the run, you added the exam-safe habit: <code>--syntax-check</code> makes ansible-playbook load <code>packages.yml</code>, parse the YAML and the play structure, and report errors — without connecting to a single host. Ten seconds of insurance against burning exam minutes on a typo.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• The <code>&amp;&amp;</code> is shell logic: the second command runs <b>only if the first exits 0</b>. A failed syntax check stops the line cold — nothing half-runs.<br>
   • The real run then connects to the inventory and applies Q3's guards host by host: php and mariadb land on dev, test, and prod; the RPM Development Tools group and the full package update happen on dev only.</p>
@@ -2608,8 +2606,8 @@ ansible all -m ansible.builtin.yum_repository -a "name='AppStream' description='
         state: latest
       when: inventory_hostname in groups['dev']
 ` }] },
-"Q3.1": { hint:`One line, two ansible-playbook calls to the same file: the first adds --syntax-check, then && joins it to the plain run. Navigator chain works too: ansible-navigator run packages.yml -m stdout --syntax-check && ansible-navigator run packages.yml -m stdout.`,
-  answer:[{ path:"shell", text:"ansible-playbook packages.yml --syntax-check && ansible-playbook packages.yml" }] },
+"Q3.1": { hint:`The job is the run itself: ansible-playbook packages.yml. A syntax check first is optional, never wrong: ansible-playbook packages.yml --syntax-check && ansible-playbook packages.yml. Navigator works too: ansible-navigator run packages.yml -m stdout.`,
+  answer:[{ path:"shell", text:"ansible-playbook packages.yml" }] },
 "Q3.2": { hint:`ansible dev -m ansible.builtin.command -a '...' — inside the quotes goes a dnf command that lists groups, with the --installed flag (two hyphens).`,
   answer:[{ path:"shell", text:"ansible dev -m ansible.builtin.command -a 'dnf group list --installed'" }] },
 "Q4": { hint:`mkdir, then vim — in that order, joined by &&. The mkdir needs its -p flag, and the vim target is collections/requirements.yml. You are already in the project directory.`,
