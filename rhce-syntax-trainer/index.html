@@ -476,7 +476,27 @@ const QUESTIONS = [
   • <code>become = false</code> under <code>[privilege_escalation]</code> means privilege escalation is <b>off by default</b>: plays run as student unless a play or task deliberately opts in.</p>
   <h4>The tech underneath</h4>
   <p>That default is why the opt-ins you will write later carry weight: Q2's ad hoc commands add <code>-b</code>, and Q5's timesync.yml declares <code>become: true</code> at play level. The config sets the default; each task decides when it truly needs root on a node.</p>
-  <div class="tie"><b>How it ties in:</b> Q1 told navigator how to run, Q1.1 said who to talk to, and this file wires the two together. From here on the project describes itself: cd into it and Ansible already knows the inventory, the login user, and where roles and collections live.</div>`
+  <div class="tie"><b>How it ties in:</b> Q1 told navigator how to run, Q1.1 said who to talk to, and this file wires the two together. From here on the project describes itself: cd into it and Ansible already knows the inventory, the login user, and where roles and collections live. One gap remains: those two directories do not exist yet. The next step creates them.</div>`
+},
+{
+  id:"Q1.2.1", title:"Create the collections and roles Directories — the Two Paths ansible.cfg Just Named", sub:"mkdir -p collections roles — one command, both directories", cmd:true,
+  files:[{ path:"shell", lang:"cmd" }],
+  spec:`<b>1.2.1. Create the collections and roles directories.</b><br>• The ansible.cfg you just wrote (Q1.2) points <code>collections_path</code> at <code>/home/student/ansible/collections</code> and <code>roles_path</code> at <code>/home/student/ansible/roles</code> — but neither directory exists yet. A path written in a config file does not create anything.<br>• Standing in the project directory <code>/home/student/ansible</code>, create <b>both directories with one command</b>: <code>mkdir -p collections roles</code>.<br>• Every later step assumes these two directories are already here: Q4 saves <code>collections/requirements.yml</code>, Q5.2 copies the timesync role into <code>roles/</code>, and Q6 saves <code>roles/requirements.yml</code>.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  checks:[[
+    { re:/mkdir\s+-p\s/, msg:"mkdir -p — create the directories, parents included, no error if they already exist" },
+    { fn:t => /mkdir\s+-p\s+[^&;\n]*\bcollections\b/.test(t) && /mkdir\s+-p\s+[^&;\n]*\broles\b/.test(t), msg:"Both directories in the mkdir: collections and roles" }
+  ]],
+  explain:`<h2>✅ Q1.2.1 complete — what you just did</h2>
+  <p>You created the two directories Q1.2's ansible.cfg just named: <code>collections/</code> and <code>roles/</code>, inside the project. The config now points at places that actually exist.</p>
+  <h4>How it affects the Ansible environment</h4>
+  <p>• This is the one place in the whole exam where these directories are created. Nothing later stops to make them: Q4 opens <code>collections/requirements.yml</code> in vim and the save simply works, Q5.2 copies the timesync role into an existing <code>roles/</code> so the copy lands <i>inside</i> it keeping its name, and Q6 opens <code>roles/requirements.yml</code> the same way.<br>
+  • Skip this step and the failures arrive late and disguised: a vim save dying with <code>E212: Can't open file for writing</code>, or a copy that creates a directory literally named <code>roles</code> holding a role's contents one level too shallow, so no playbook ever finds the role by name.</p>
+  <h4>Command anatomy — what every part does, and what breaks without it</h4>
+  <p>• <code>mkdir</code> — make directories. It takes a <b>list</b>: one command creates both directories, because mkdir accepts several paths at once — no loop, no second command. Same rule as dnf and its package list.<br>
+  • <code>-p</code> — parents: create any missing parent directories on the way, and treat "already exists" as success instead of an error. That is what makes the line safe to re-run mid-exam without checking the state first.<br>
+  • <code>collections</code> and <code>roles</code> — relative paths, because you are standing in <code>/home/student/ansible</code>. The names are not your choice: they are the exact directories <code>collections_path</code> and <code>roles_path</code> in Q1.2's ansible.cfg point at. Call one <code>role/</code> and Ansible, Galaxy, the playbooks, and the checker would all be looking somewhere else.<br>
+  • <b>Why the exam cares:</b> setup order is the quiet skill this exam grades everywhere. The config names the paths, this step makes them real, and every question after this one spends its effort on content instead of scaffolding.</p>
+  <div class="tie"><b>How it ties in:</b> Q1 configured the runner, Q1.1 named the hosts, Q1.2 wired the defaults, and this step built the two shelves those defaults point at. Next, the ping (Q1.3) proves the whole chain works.</div>`
 },
 {
   id:"Q1.3", title:"Prove the Fleet Answers — Ping Every Host with One Ad Hoc Command", sub:"ansible all -m ping", cmd:true,
@@ -668,27 +688,22 @@ const QUESTIONS = [
   <div class="tie"><b>How it ties in:</b> run → verify is the rhythm of the whole exam: Q2 ended with repolist checks, Q7 ends with curl, Q8 with curl loops. On to Q4 — Galaxy collections.</div>`
 },
 {
-  id:"Q4", title:"Install Collections from Ansible Galaxy — Declare Them in collections/requirements.yml, Install, and List to Prove They Landed", sub:"mkdir -p, vim — one line", cmd:true,
+  id:"Q4", title:"Install Collections from Ansible Galaxy — Declare Them in collections/requirements.yml, Install, and List to Prove They Landed", sub:"vim collections/requirements.yml — open the manifest", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>4. Install Collections Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/collections/requirements.yml</code> — but the <code>collections</code> directory does not exist yet, and vim cannot save a file into a directory that isn't there.<br>• In <b>one chained command line</b>: create the <code>collections</code> directory (with parents, and no error if it already exists), then open <code>collections/requirements.yml</code> in vim. You are already standing in the project directory, so both paths are relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>4. Install Collections Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/collections/requirements.yml</code>. The <code>collections</code> directory already exists — you created it back in Q1.2.1, right after ansible.cfg.<br>• Open <code>collections/requirements.yml</code> in vim. You are already standing in the project directory, so the path is relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
-    { re:/mkdir\s+-p\s+(\.\/)?collections\b/, msg:"First: mkdir -p collections (the -p matters)" },
-    { re:/vim\s+(\.\/)?collections\/requirements\.yml/, msg:"Then: vim collections/requirements.yml" },
-    { fn:t => { const b = t.search(/mkdir/), c = t.search(/vim\s/); return b >= 0 && c > b && (t.match(/&&/g) || []).length >= 1; }, msg:"Both steps in order, chained with &&" }
+    { re:/vim\s+(\.\/)?collections\/requirements\.yml/, msg:"Open the manifest: vim collections/requirements.yml" }
   ]],
   explain:`<h2>✅ Q4 complete — what you just did</h2>
-  <p>You did the setup beat the exam expects before any file exists: created <code>collections/</code> and opened the requirements file in vim — one line, two steps.</p>
+  <p>You opened the requirements file in vim, inside the <code>collections/</code> directory you created back in Q1.2.1.</p>
   <h4>How it affects the Ansible environment</h4>
-  <p>• <code>mkdir -p</code> creates <code>collections</code> <i>and any missing parents</i>, and — just as important mid-exam — it exits successfully if the directory already exists. No error, no second-guessing what state the controller is in.<br>
-  • The directory has to come first: vim will happily let you type a whole buffer for a path in a nonexistent directory, then fail the save with <code>E212: Can't open file for writing</code>. That is a classic way to lose exam minutes and work.<br>
-  • Chaining with <code>&amp;&amp;</code> means a failed step stops the line — you never end up editing in the wrong directory.</p>
+  <p>• The directory came first — back in Q1.2.1, right after ansible.cfg named it. That ordering is what this step spends: vim will happily let you type a whole buffer for a path in a nonexistent directory, then fail the save with <code>E212: Can't open file for writing</code>, a classic way to lose exam minutes and work. Because <code>collections/</code> already exists, the save simply works.<br>
+  • The name <code>collections</code> is not your choice — it is the directory this project's configuration points <code>collections_path</code> at, so everything staged here is what Ansible actually finds.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
-  <p>• You run this from the project root: you are already standing in <code>/home/student/ansible</code>, so every relative path in the line lands inside the project. That standing start is what makes the short paths safe to use.<br>
-  • <code>&amp;&amp;</code> between the two parts — the second step runs only if the first one succeeded, so a failed mkdir stops the line before vim opens a file it cannot save.<br>
-  • <code>mkdir -p collections</code> — <code>-p</code> = parents: create any missing parent directories, and treat "already exists" as success. The name <code>collections</code> is not your choice — it is the directory this project's configuration points <code>collections_path</code> at.<br>
+  <p>• You run this from the project root: you are already standing in <code>/home/student/ansible</code>, so the relative path lands inside the project. That standing start is what makes the short path safe to use.<br>
   • <code>vim collections/requirements.yml</code> — the exact filename matters twice over: Q4.1 writes the manifest here, and Q4.2's <code>-r</code> flag will read this same path. Save it as requirement.yml and the install step finds nothing to read.<br>
-  • <b>Why the exam cares:</b> this one line builds the stage the next three steps stand on. Get the directory or the filename wrong and nothing errors yet — the failure waits until the install, when Galaxy reads a manifest that is not where you think it is.</p>
-  <div class="tie"><b>How it ties in:</b> the editor is already open on the right file — Q4.1 is filling in the requirements themselves. The same beat (mkdir -p, then vim) comes back for the roles directory in Q6.</div>`
+  • <b>Why the exam cares:</b> this one line opens the stage the next three steps stand on. Get the filename wrong and nothing errors yet — the failure waits until the install, when Galaxy reads a manifest that is not where you think it is.</p>
+  <div class="tie"><b>How it ties in:</b> the editor is already open on the right file — Q4.1 is filling in the requirements themselves. Q6 does the same for the roles manifest, in the other directory Q1.2.1 built.</div>`
 },
 {
   id:"Q4.1", title:"collections/requirements.yml", sub:"Collection dependencies",
@@ -791,29 +806,26 @@ const QUESTIONS = [
   <div class="tie"><b>How it ties in:</b> Q4 installed collections for one project; this installs roles for the whole controller. Next, still as root, you stage the one role this question needs inside the project (Q5.2) — and hand it to student before root goes away.</div>`
 },
 {
-  id:"Q5.2", title:"Copy the timesync role into the project — as root", sub:"mkdir -p the roles directory, then cp -r — one chained line, as root", cmd:true,
+  id:"Q5.2", title:"Copy the timesync role into the project — as root", sub:"cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>5.2. Stage the role inside the project.</b><br>• You are still root, standing in /root — so both paths are absolute. The project's roles directory, <code>/home/student/ansible/roles</code>, does not exist yet: <b>create it first</b> with <code>mkdir -p</code>, chained with <code>&&</code> to the copy, all in one command line.<br>• The install put the standalone timesync role at <code>/usr/share/ansible/roles/rhel-system-roles.timesync/</code>. Copy that whole directory, recursively, into the roles directory you just created.<br>• <b>Tab is how you explore the source</b> — type <code>/usr/share/ansible/roles/rhel-system-roles.</code> and press Tab: the listing offers the whole installed family — timesync, selinux, firewall, storage, sshd, network, and the rest of the 36 roles the package ships. Complete it to <code>timesync</code>.<br>• Because this copy runs as root, what lands in the project is root-owned. That is expected, and temporary — the next step hands it over.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>5.2. Stage the role inside the project.</b><br>• You are still root, standing in /root — so both paths are absolute. The install put the standalone timesync role at <code>/usr/share/ansible/roles/rhel-system-roles.timesync/</code>. Copy that whole directory, recursively, into the project's roles directory, <code>/home/student/ansible/roles</code> — the directory you created back in Q1.2.1.<br>• <b>Tab is how you explore the source</b> — type <code>/usr/share/ansible/roles/rhel-system-roles.</code> and press Tab: the listing offers the whole installed family — timesync, selinux, firewall, storage, sshd, network, and the rest of the 36 roles the package ships. Complete it to <code>timesync</code>.<br>• Because this copy runs as root, what lands in the project is root-owned. That is expected, and temporary — the next step hands it over.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
-    { re:/mkdir\s+-p\s+\/home\/student\/ansible\/roles\b/, msg:"First: mkdir -p /home/student/ansible/roles — create the project's roles directory" },
-    { fn:t => { const a = t.search(/mkdir/); const b = t.search(/\bcp\s/); return a >= 0 && b > a && /&&/.test(t); }, msg:"mkdir first, then the copy, chained with &&" },
     { re:/\bcp\s+/, msg:"The copy command is cp" },
     { re:/\s-\w*r/, msg:"The -r flag is there — a directory only copies recursively" },
     { re:/\/usr\/share\/ansible\/roles\/rhel-system-roles\.timesync\/?/, msg:"The source is the installed role: /usr/share/ansible/roles/rhel-system-roles.timesync/" },
     { fn:t => /(^|\s)\/home\/student\/ansible\/roles\/?\s*$/.test(t), msg:"The destination is the project's roles directory, by absolute path: /home/student/ansible/roles" }
   ]],
   explain:`<h2>✅ Q5.2 complete — what you just did</h2>
-  <p>You created <b>the project's</b> <code>roles/</code> directory — the first time it exists in this exam — and copied the complete timesync role — tasks, defaults, templates, handlers, the whole directory tree — from the system-wide install into it, where the role now sits as <code>roles/rhel-system-roles.timesync</code>. You did it as root, with absolute paths, because your shell is standing in /root.</p>
+  <p>You copied the complete timesync role — tasks, defaults, templates, handlers, the whole directory tree — from the system-wide install into <b>the project's</b> <code>roles/</code> folder, where it now sits as <code>roles/rhel-system-roles.timesync</code>. You did it as root, with absolute paths, because your shell is standing in /root.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• A role's name <i>is</i> its directory name. When the playbook in Q5.7 says <code>rhel-system-roles.timesync</code>, ansible searches the roles paths — and the project's <code>roles/</code> directory, wired up by Q1's ansible.cfg, is searched first. This copy is what makes that name resolve.<br>
   • The project is now self-contained: the role travels with the playbooks that use it instead of depending on whatever happens to be installed system-wide. That is the same reason Q4 and Q6 keep their content inside the project too.<br>
   • One deliberate loose end: the copy is <b>owned by root</b>, because root made it. An <code>ll roles/</code> right now would show root where every other project file shows student. Q5.3 fixes exactly that, while you are still root and fixing it is free.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
-  <p>• <code>mkdir -p /home/student/ansible/roles</code> — creates the project's roles directory, parents included, no error if it already exists. It has to come first: without it the copy has no home, and cp would create a directory literally named <code>roles</code> holding the role's contents directly, one level too shallow — no playbook would ever find the role by name.<br>
-  • <code>cp</code> — copy files or directories from a source to a destination.<br>
+  <p>• <code>cp</code> — copy files or directories from a source to a destination.<br>
   • <code>-r</code> — recursive: copy the directory <i>and everything under it</i>. Without it, cp refuses a directory outright ("-r not specified; omitting directory") and copies nothing.<br>
   • The source path ends in a trailing slash — <code>rhel-system-roles.timesync/</code> — naming the directory itself as the thing being copied. The Tab listing at <code>rhel-system-roles.</code> is the package's whole catalogue: 36 roles, one per subsystem Red Hat automates. You only need one of them.<br>
-  • The destination <code>/home/student/ansible/roles</code> is absolute because your working directory is /root: a relative <code>roles/</code> from here would mean /root/roles, and the copy would land where no playbook ever looks. The <code>mkdir -p</code> you chained in front created it, so cp places the source <i>inside</i> it, keeping its name. This is the moment the project's roles directory is born — Q6 will find it already waiting.<br>
+  • The destination <code>/home/student/ansible/roles</code> is absolute because your working directory is /root: a relative <code>roles/</code> from here would mean /root/roles, and the copy would land where no playbook ever looks. It is an existing directory — you created it back in Q1.2.1 — so cp places the source <i>inside</i> it, keeping its name.<br>
   • <b>Why the exam cares:</b> "role not found" at playbook time is this step, failed quietly. The copy is the bridge between "the package is installed" and "my playbook can call this role by name".</p>
   <div class="tie"><b>How it ties in:</b> Q1's ansible.cfg defined where roles live for this project; Q5.2 is where that definition pays off. Hand the copy to its real owner (Q5.3), then stage the playbook itself the same way — from a shipped file (Q5.4).</div>`
 },
@@ -995,26 +1007,22 @@ const QUESTIONS = [
   <div class="tie"><b>How it ties in:</b> Q5 is fully closed. Q6 returns to downloaded Galaxy roles — the same roles:/requirements pattern as Q4, one level up.</div>`
 },
 {
-  id:"Q6", title:"Install Roles from Ansible Galaxy — Declare Them in roles/requirements.yml and Pull Them Down for Playbooks to Call", sub:"mkdir -p, vim — one line", cmd:true,
+  id:"Q6", title:"Install Roles from Ansible Galaxy — Declare Them in roles/requirements.yml and Pull Them Down for Playbooks to Call", sub:"vim roles/requirements.yml — open the manifest", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>6. Install Roles Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/roles/requirements.yml</code>. The <code>roles</code> directory already exists — you created it back in Q5.2, when you staged the timesync role.<br>• In <b>one chained command line</b>: run <code>mkdir -p</code> on the <code>roles</code> directory anyway (with parents, no error if it already exists — the same safe beat as Q4), then open <code>roles/requirements.yml</code> in vim. You are already standing in the project directory, so both paths are relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>6. Install Roles Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/roles/requirements.yml</code>. The <code>roles</code> directory already exists — you created it back in Q1.2.1, right after ansible.cfg, and Q5.2 has already stocked it with the timesync role.<br>• Open <code>roles/requirements.yml</code> in vim. You are already standing in the project directory, so the path is relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
-    { re:/mkdir\s+-p\s+(\.\/)?roles\b/, msg:"First: mkdir -p roles (the -p matters)" },
-    { re:/vim\s+(\.\/)?roles\/requirements\.yml/, msg:"Then: vim roles/requirements.yml" },
-    { fn:t => { const b = t.search(/mkdir/), c2 = t.search(/vim\s/); return b >= 0 && c2 > b && (t.match(/&&/g) || []).length >= 1; }, msg:"Both steps in order, chained with &&" }
+    { re:/vim\s+(\.\/)?roles\/requirements\.yml/, msg:"Open the manifest: vim roles/requirements.yml" }
   ]],
   explain:`<h2>✅ Q6 complete — what you just did</h2>
-  <p>Same setup beat as Q4, one directory over: you ran the <code>mkdir -p</code> and opened its requirements file in one chained line. This time the directory was already there — you created <code>roles/</code> back in Q5.2 — and that is exactly what the <code>-p</code> is for: the line is safe whether the directory is new or already exists. The directory has to exist before vim can save into it — on a fresh project, skip the mkdir and the save fails with E212 after you've typed the whole file.</p>
+  <p>Same setup beat as Q4, one directory over: you opened the requirements file in vim. The directory was already there — you created <code>roles/</code> back in Q1.2.1, and Q5.2 has been using it since — so the save simply works. Without that early step, vim would fail the save with E212 after you had typed the whole file.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• <code>roles/</code> is not just a folder: it is where this project's configuration looks for roles (<code>roles_path</code>), and it is the install target Q6.2 uses. Everything Galaxy installs for this question lands here.<br>
-  • <code>mkdir -p</code> keeps the line safe to re-run — no error if the directory is already there.</p>
+  • The directory itself was created once, back in Q1.2.1 — this question never has to stop and build scaffolding.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
-  <p>• You run this from the project root: you are already standing in <code>/home/student/ansible</code>, so both paths that follow are relative to it and land inside the project.<br>
-  • <code>&amp;&amp;</code> — the chain is stop-on-failure: if the mkdir fails, the editor never opens on a file it cannot save.<br>
-  • <code>mkdir -p roles</code> — <code>-p</code> = parents plus no-error-if-it-exists. The directory's name is load-bearing: <code>roles</code> is where this project's <code>roles_path</code> looks, and it is the shelf Q6.2 will stock. Call it role/ and Galaxy, the playbooks, and the checker would all be looking somewhere else.<br>
+  <p>• You run this from the project root: you are already standing in <code>/home/student/ansible</code>, so the path that follows is relative to it and lands inside the project.<br>
   • <code>vim roles/requirements.yml</code> — same manifest filename as Q4, different directory — and the directory is what gives it meaning: inside roles/ it is the roles manifest Galaxy's role branch reads; the identical name inside collections/ was the collections manifest. Location is part of the file's identity.<br>
-  • <b>Why the exam cares:</b> Q6 mirrors Q4 on purpose — directory, manifest, install, verify. Slip the directory name or skip the mkdir and the damage is silent now and loud in Q6.2, when the save fails or the install reads a manifest that is not there.</p>
-  <div class="tie"><b>How it ties in:</b> Q4 built the collections directory; the roles one was built back in Q5.2, and this step stocks it. Q6.1 writes the requirements file you just opened.</div>`
+  • <b>Why the exam cares:</b> Q6 mirrors Q4 on purpose — manifest, install, verify, both standing on the directories Q1.2.1 built. Slip the filename and the damage is silent now and loud in Q6.2, when the install reads a manifest that is not there.</p>
+  <div class="tie"><b>How it ties in:</b> Q4 opened the collections manifest; this opens the roles one, in the other directory Q1.2.1 built. Q6.1 writes the requirements file you just opened.</div>`
 },
 {
   id:"Q6.1", title:"roles/requirements.yml", sub:"Galaxy roles — installed under new names",
@@ -1274,7 +1282,7 @@ const QUESTIONS = [
   explain:`<h2>✅ Q8 complete — what you just did</h2>
   <p>You prepared the landing spots for the exam server's files. The downloads that follow drop a template into the balancer role, a template into the phpinfo role, and a tasks file into phpinfo — and a download into a directory that doesn't exist just fails.</p>
   <h4>How it affects the Ansible environment</h4>
-  <p>• One <code>mkdir -p</code> with three targets: parents are created as needed and existing directories are not an error — the same safe-to-rerun habit as Q4 and Q6.<br>
+  <p>• One <code>mkdir -p</code> with three targets: parents are created as needed and existing directories are not an error — the same safe-to-rerun habit as the directory setup back in Q1.2.1.<br>
   • These paths are convention, again: a role reads its templates from <code>templates/</code> and its tasks from <code>tasks/</code>, so the downloaded files only become part of the roles if they land in exactly these directories.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
   <p>• <code>mkdir -p</code> — one command, three jobs: <code>-p</code> creates any missing parents and stays silent if a directory already exists, so the line is safe to re-run.<br>
@@ -2572,6 +2580,8 @@ roles_path = /home/student/ansible/roles
 [privilege_escalation]
 become = false
 ` }] },
+"Q1.2.1": { hint:`One mkdir, two directories: mkdir -p collections roles, run from the project directory. The -p matters: parents included, and no error if a directory already exists.`,
+  answer:[{ path:"shell", text:"mkdir -p collections roles" }] },
 "Q1.3": { hint:`One ad hoc line, as student, from the project directory: ansible all -m ping. No -b (ping changes nothing) and no -a (ping takes no arguments). Pass is all four hosts answering SUCCESS with "ping": "pong".`,
   answer:[{ path:"shell", text:"ansible all -m ping" }] },
 "Q1.4": { hint:`Navigator's door for ad hoc commands is exec: ansible-navigator exec -- ansible all -m ping. The -- separates navigator's options from the command it carries into the execution environment; the inner line is Q1.3's, unchanged.`,
@@ -2613,8 +2623,8 @@ ansible all -m ansible.builtin.yum_repository -a "name='AppStream' description='
   answer:[{ path:"shell", text:"ansible-playbook packages.yml" }] },
 "Q3.2": { hint:`ansible dev -m ansible.builtin.command -a '...' — inside the quotes goes a dnf command that lists groups, with the --installed flag (two hyphens).`,
   answer:[{ path:"shell", text:"ansible dev -m ansible.builtin.command -a 'dnf group list --installed'" }] },
-"Q4": { hint:`mkdir, then vim — in that order, joined by &&. The mkdir needs its -p flag, and the vim target is collections/requirements.yml. You are already in the project directory.`,
-  answer:[{ path:"shell", text:"mkdir -p collections && vim collections/requirements.yml" }] },
+"Q4": { hint:`Just open the manifest: vim collections/requirements.yml. The collections directory already exists — you created it back in Q1.2.1. You are already in the project directory.`,
+  answer:[{ path:"shell", text:"vim collections/requirements.yml" }] },
 "Q4.1": { hint:`Start with ---, then a "collections:" list holding three name entries: community.general, ansible.posix, ansible.netcommon.`,
   answer:[{ path:"/home/student/ansible/collections/requirements.yml", text:`---
 collections:
@@ -2630,8 +2640,8 @@ collections:
   answer:[{ path:"shell", text:"su -" }] },
 "Q5.1": { hint:`You are root now, so no sudo: dnf install, the -y flag, and the package name rhel-system-roles.`,
   answer:[{ path:"shell", text:"dnf install -y rhel-system-roles" }] },
-"Q5.2": { hint:`As root, from /root, so absolute paths at both ends. The project's roles directory does not exist yet: mkdir -p /home/student/ansible/roles first, chained with && to cp -r of the timesync role from /usr/share/ansible/roles/ into it. Tab after rhel-system-roles. lists the whole installed family — complete it to timesync.`,
-  answer:[{ path:"shell", text:"mkdir -p /home/student/ansible/roles && cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles" }] },
+"Q5.2": { hint:`As root, from /root, so absolute paths at both ends: cp -r the timesync role from /usr/share/ansible/roles/ into /home/student/ansible/roles, the directory you created back in Q1.2.1. Tab after rhel-system-roles. lists the whole installed family — complete it to timesync.`,
+  answer:[{ path:"shell", text:"cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles" }] },
 "Q5.3": { hint:`chown with -R (it is a whole tree): student:student on /home/student/ansible/roles/rhel-system-roles.timesync. You copied it as root, so hand the whole tree over before you leave root.`,
   answer:[{ path:"shell", text:"chown -R student:student /home/student/ansible/roles/rhel-system-roles.timesync" }] },
 "Q5.4": { hint:`As root: cp from the doc tree, /usr/share/doc/rhel-system-roles/timesync/example-single-pool-playbook.yml, to /home/student/ansible/timesync.yml. No -r — it is one file.`,
@@ -2656,8 +2666,8 @@ collections:
   answer:[{ path:"shell", text:"ansible all -m ansible.builtin.command -a 'grep pool /etc/chrony.conf'" }] },
 "Q5.10": { hint:`ansible all, the command module, and an -a argument that asks chrony for its sources.`,
   answer:[{ path:"shell", text:"ansible all -m ansible.builtin.command -a 'chronyc sources'" }] },
-"Q6": { hint:`mkdir, then vim — in that order, joined by &&. The mkdir needs -p; the vim target is roles/requirements.yml. You are already in the project directory.`,
-  answer:[{ path:"shell", text:"mkdir -p roles && vim roles/requirements.yml" }] },
+"Q6": { hint:`Just open the manifest: vim roles/requirements.yml. The roles directory already exists — you created it back in Q1.2.1. You are already in the project directory.`,
+  answer:[{ path:"shell", text:"vim roles/requirements.yml" }] },
 "Q6.1": { hint:`Two src/name/version entries: geerlingguy.haproxy renamed to balancer at version 1.3.2, and geerlingguy.php renamed to phpinfo at version 6.2.0. The rename lives in the "name:" key paired with each src, and "version:" pins the exact release to install.`,
   answer:[{ path:"/home/student/ansible/roles/requirements.yml", text:`---
 - src: geerlingguy.haproxy
@@ -3477,6 +3487,18 @@ try {
       localStorage.setItem("rhce-done", JSON.stringify(remappedM));
     }
     localStorage.setItem("rhce-q154merge1", "1");
+  }
+  // Q1.2.1 insertion (2026-11-29): a new step, create the collections
+  // and roles directories, now sits right after Q1.2. Remap saved
+  // passes once: every pass at or after its position shifts by +1.
+  if (!localStorage.getItem("rhce-q121dirs1")) {
+    const iNew = QUESTIONS.findIndex(q => q.id === "Q1.2.1");
+    const oldDoneN = JSON.parse(localStorage.getItem("rhce-done") || "[]");
+    if (iNew >= 0 && Array.isArray(oldDoneN) && oldDoneN.length) {
+      const remappedN = oldDoneN.map(i => i >= iNew ? i + 1 : i);
+      localStorage.setItem("rhce-done", JSON.stringify(remappedN));
+    }
+    localStorage.setItem("rhce-q121dirs1", "1");
   }
   const savedDone = JSON.parse(localStorage.getItem("rhce-done") || "[]");
   if (Array.isArray(savedDone)) savedDone.forEach(i => { if (Number.isInteger(i) && i >= 0 && i < QUESTIONS.length) state.done.add(i); });
