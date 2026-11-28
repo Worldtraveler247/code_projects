@@ -791,26 +791,29 @@ const QUESTIONS = [
   <div class="tie"><b>How it ties in:</b> Q4 installed collections for one project; this installs roles for the whole controller. Next, still as root, you stage the one role this question needs inside the project (Q5.2) — and hand it to student before root goes away.</div>`
 },
 {
-  id:"Q5.2", title:"Copy the timesync role into the project — as root", sub:"cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles", cmd:true,
+  id:"Q5.2", title:"Copy the timesync role into the project — as root", sub:"mkdir -p the roles directory, then cp -r — one chained line, as root", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>5.2. Stage the role inside the project.</b><br>• You are still root, standing in /root — so both paths are absolute. The install put the standalone timesync role at <code>/usr/share/ansible/roles/rhel-system-roles.timesync/</code>. Copy that whole directory, recursively, into the project's roles directory, <code>/home/student/ansible/roles</code>.<br>• <b>Tab is how you explore the source</b> — type <code>/usr/share/ansible/roles/rhel-system-roles.</code> and press Tab: the listing offers the whole installed family — timesync, selinux, firewall, storage, sshd, network, and the rest of the 36 roles the package ships. Complete it to <code>timesync</code>.<br>• Because this copy runs as root, what lands in the project is root-owned. That is expected, and temporary — the next step hands it over.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>5.2. Stage the role inside the project.</b><br>• You are still root, standing in /root — so both paths are absolute. The project's roles directory, <code>/home/student/ansible/roles</code>, does not exist yet: <b>create it first</b> with <code>mkdir -p</code>, chained with <code>&&</code> to the copy, all in one command line.<br>• The install put the standalone timesync role at <code>/usr/share/ansible/roles/rhel-system-roles.timesync/</code>. Copy that whole directory, recursively, into the roles directory you just created.<br>• <b>Tab is how you explore the source</b> — type <code>/usr/share/ansible/roles/rhel-system-roles.</code> and press Tab: the listing offers the whole installed family — timesync, selinux, firewall, storage, sshd, network, and the rest of the 36 roles the package ships. Complete it to <code>timesync</code>.<br>• Because this copy runs as root, what lands in the project is root-owned. That is expected, and temporary — the next step hands it over.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
+    { re:/mkdir\s+-p\s+\/home\/student\/ansible\/roles\b/, msg:"First: mkdir -p /home/student/ansible/roles — create the project's roles directory" },
+    { fn:t => { const a = t.search(/mkdir/); const b = t.search(/\bcp\s/); return a >= 0 && b > a && /&&/.test(t); }, msg:"mkdir first, then the copy, chained with &&" },
     { re:/\bcp\s+/, msg:"The copy command is cp" },
     { re:/\s-\w*r/, msg:"The -r flag is there — a directory only copies recursively" },
     { re:/\/usr\/share\/ansible\/roles\/rhel-system-roles\.timesync\/?/, msg:"The source is the installed role: /usr/share/ansible/roles/rhel-system-roles.timesync/" },
     { fn:t => /(^|\s)\/home\/student\/ansible\/roles\/?\s*$/.test(t), msg:"The destination is the project's roles directory, by absolute path: /home/student/ansible/roles" }
   ]],
   explain:`<h2>✅ Q5.2 complete — what you just did</h2>
-  <p>You copied the complete timesync role — tasks, defaults, templates, handlers, the whole directory tree — from the system-wide install into <b>the project's</b> <code>roles/</code> folder, where it now sits as <code>roles/rhel-system-roles.timesync</code>. You did it as root, with absolute paths, because your shell is standing in /root.</p>
+  <p>You created <b>the project's</b> <code>roles/</code> directory — the first time it exists in this exam — and copied the complete timesync role — tasks, defaults, templates, handlers, the whole directory tree — from the system-wide install into it, where the role now sits as <code>roles/rhel-system-roles.timesync</code>. You did it as root, with absolute paths, because your shell is standing in /root.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• A role's name <i>is</i> its directory name. When the playbook in Q5.7 says <code>rhel-system-roles.timesync</code>, ansible searches the roles paths — and the project's <code>roles/</code> directory, wired up by Q1's ansible.cfg, is searched first. This copy is what makes that name resolve.<br>
   • The project is now self-contained: the role travels with the playbooks that use it instead of depending on whatever happens to be installed system-wide. That is the same reason Q4 and Q6 keep their content inside the project too.<br>
   • One deliberate loose end: the copy is <b>owned by root</b>, because root made it. An <code>ll roles/</code> right now would show root where every other project file shows student. Q5.3 fixes exactly that, while you are still root and fixing it is free.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
-  <p>• <code>cp</code> — copy files or directories from a source to a destination.<br>
+  <p>• <code>mkdir -p /home/student/ansible/roles</code> — creates the project's roles directory, parents included, no error if it already exists. It has to come first: without it the copy has no home, and cp would create a directory literally named <code>roles</code> holding the role's contents directly, one level too shallow — no playbook would ever find the role by name.<br>
+  • <code>cp</code> — copy files or directories from a source to a destination.<br>
   • <code>-r</code> — recursive: copy the directory <i>and everything under it</i>. Without it, cp refuses a directory outright ("-r not specified; omitting directory") and copies nothing.<br>
   • The source path ends in a trailing slash — <code>rhel-system-roles.timesync/</code> — naming the directory itself as the thing being copied. The Tab listing at <code>rhel-system-roles.</code> is the package's whole catalogue: 36 roles, one per subsystem Red Hat automates. You only need one of them.<br>
-  • The destination <code>/home/student/ansible/roles</code> is absolute because your working directory is /root: a relative <code>roles/</code> from here would mean /root/roles, and the copy would land where no playbook ever looks. It is an existing directory, so cp places the source <i>inside</i> it, keeping its name.<br>
+  • The destination <code>/home/student/ansible/roles</code> is absolute because your working directory is /root: a relative <code>roles/</code> from here would mean /root/roles, and the copy would land where no playbook ever looks. The <code>mkdir -p</code> you chained in front created it, so cp places the source <i>inside</i> it, keeping its name. This is the moment the project's roles directory is born — Q6 will find it already waiting.<br>
   • <b>Why the exam cares:</b> "role not found" at playbook time is this step, failed quietly. The copy is the bridge between "the package is installed" and "my playbook can call this role by name".</p>
   <div class="tie"><b>How it ties in:</b> Q1's ansible.cfg defined where roles live for this project; Q5.2 is where that definition pays off. Hand the copy to its real owner (Q5.3), then stage the playbook itself the same way — from a shipped file (Q5.4).</div>`
 },
@@ -994,14 +997,14 @@ const QUESTIONS = [
 {
   id:"Q6", title:"Install Roles from Ansible Galaxy — Declare Them in roles/requirements.yml and Pull Them Down for Playbooks to Call", sub:"mkdir -p, vim — one line", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>6. Install Roles Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/roles/requirements.yml</code> — but the <code>roles</code> directory does not exist yet.<br>• In <b>one chained command line</b>: create the <code>roles</code> directory (with parents, no error if it already exists), then open <code>roles/requirements.yml</code> in vim. You are already standing in the project directory, so both paths are relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
+  spec:`<b>6. Install Roles Using Ansible Galaxy — setup first.</b><br>• The requirements file lives at <code>/home/student/ansible/roles/requirements.yml</code>. The <code>roles</code> directory already exists — you created it back in Q5.2, when you staged the timesync role.<br>• In <b>one chained command line</b>: run <code>mkdir -p</code> on the <code>roles</code> directory anyway (with parents, no error if it already exists — the same safe beat as Q4), then open <code>roles/requirements.yml</code> in vim. You are already standing in the project directory, so both paths are relative to it.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
     { re:/mkdir\s+-p\s+(\.\/)?roles\b/, msg:"First: mkdir -p roles (the -p matters)" },
     { re:/vim\s+(\.\/)?roles\/requirements\.yml/, msg:"Then: vim roles/requirements.yml" },
     { fn:t => { const b = t.search(/mkdir/), c2 = t.search(/vim\s/); return b >= 0 && c2 > b && (t.match(/&&/g) || []).length >= 1; }, msg:"Both steps in order, chained with &&" }
   ]],
   explain:`<h2>✅ Q6 complete — what you just did</h2>
-  <p>Same setup beat as Q4, one directory over: you created <code>roles/</code> and opened its requirements file in one chained line. The directory has to exist before vim can save into it — skip the mkdir and the save fails with E212 after you've typed the whole file.</p>
+  <p>Same setup beat as Q4, one directory over: you ran the <code>mkdir -p</code> and opened its requirements file in one chained line. This time the directory was already there — you created <code>roles/</code> back in Q5.2 — and that is exactly what the <code>-p</code> is for: the line is safe whether the directory is new or already exists. The directory has to exist before vim can save into it — on a fresh project, skip the mkdir and the save fails with E212 after you've typed the whole file.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• <code>roles/</code> is not just a folder: it is where this project's configuration looks for roles (<code>roles_path</code>), and it is the install target Q6.2 uses. Everything Galaxy installs for this question lands here.<br>
   • <code>mkdir -p</code> keeps the line safe to re-run — no error if the directory is already there.</p>
@@ -1011,7 +1014,7 @@ const QUESTIONS = [
   • <code>mkdir -p roles</code> — <code>-p</code> = parents plus no-error-if-it-exists. The directory's name is load-bearing: <code>roles</code> is where this project's <code>roles_path</code> looks, and it is the shelf Q6.2 will stock. Call it role/ and Galaxy, the playbooks, and the checker would all be looking somewhere else.<br>
   • <code>vim roles/requirements.yml</code> — same manifest filename as Q4, different directory — and the directory is what gives it meaning: inside roles/ it is the roles manifest Galaxy's role branch reads; the identical name inside collections/ was the collections manifest. Location is part of the file's identity.<br>
   • <b>Why the exam cares:</b> Q6 mirrors Q4 on purpose — directory, manifest, install, verify. Slip the directory name or skip the mkdir and the damage is silent now and loud in Q6.2, when the save fails or the install reads a manifest that is not there.</p>
-  <div class="tie"><b>How it ties in:</b> Q4 built the collections directory; this builds the roles one. Q6.1 writes the requirements file you just opened.</div>`
+  <div class="tie"><b>How it ties in:</b> Q4 built the collections directory; the roles one was built back in Q5.2, and this step stocks it. Q6.1 writes the requirements file you just opened.</div>`
 },
 {
   id:"Q6.1", title:"roles/requirements.yml", sub:"Galaxy roles — installed under new names",
@@ -2627,8 +2630,8 @@ collections:
   answer:[{ path:"shell", text:"su -" }] },
 "Q5.1": { hint:`You are root now, so no sudo: dnf install, the -y flag, and the package name rhel-system-roles.`,
   answer:[{ path:"shell", text:"dnf install -y rhel-system-roles" }] },
-"Q5.2": { hint:`As root, from /root, so absolute paths at both ends: cp -r the timesync role from /usr/share/ansible/roles/ into /home/student/ansible/roles. Tab after rhel-system-roles. lists the whole installed family — complete it to timesync.`,
-  answer:[{ path:"shell", text:"cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles" }] },
+"Q5.2": { hint:`As root, from /root, so absolute paths at both ends. The project's roles directory does not exist yet: mkdir -p /home/student/ansible/roles first, chained with && to cp -r of the timesync role from /usr/share/ansible/roles/ into it. Tab after rhel-system-roles. lists the whole installed family — complete it to timesync.`,
+  answer:[{ path:"shell", text:"mkdir -p /home/student/ansible/roles && cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles" }] },
 "Q5.3": { hint:`chown with -R (it is a whole tree): student:student on /home/student/ansible/roles/rhel-system-roles.timesync. You copied it as root, so hand the whole tree over before you leave root.`,
   answer:[{ path:"shell", text:"chown -R student:student /home/student/ansible/roles/rhel-system-roles.timesync" }] },
 "Q5.4": { hint:`As root: cp from the doc tree, /usr/share/doc/rhel-system-roles/timesync/example-single-pool-playbook.yml, to /home/student/ansible/timesync.yml. No -r — it is one file.`,
