@@ -1,0 +1,211 @@
+// Regression test for the practice exam. Run: node rhce-practice-exam/tools/grader-test.js
+// It loads the script blocks straight out of the published page, so it tests what ships:
+// the model answer of every question is replayed through the simulated shell and must
+// score 100%; an untouched system must score 0; known mistakes must lose marks and must
+// produce the error the real tool would print; other valid styles must still score 100%.
+const fs = require("fs"), vm = require("vm");
+const page = fs.readFileSync(__dirname + "/../index.html", "utf8");
+const blocks = [...page.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map(m => m[1]);
+const engine = blocks[1].slice(0, blocks[1].indexOf("// ===ENGINE-END===\n"));
+const ctx = { console }; ctx.globalThis = ctx; ctx.self = ctx; ctx.window = ctx; vm.createContext(ctx);
+vm.runInContext(blocks[0] + "\n" + engine + "\n;globalThis.__x={EXAM,gradeQuestion,newEnv,makeShell,P,PROJ,HOME};", ctx);
+const X = ctx.__x;
+let fail = 0, count = 0;
+
+function session(){
+  const env = X.newEnv(), lines = [], editQ = [];
+  const sh = X.makeShell(env, { out: s => lines.push(s), clear: () => {}, edit: (req, done) => { const t = editQ.shift(); if (t !== undefined && t !== null && !req.ro) sh.save(req, t); done(); } });
+  const s = { env, sh, lines, mark: 0 };
+  s.cmd = (line, input) => {
+    s.mark = lines.length; sh.feed(line);
+    (input || []).forEach(i => { if (!sh.pending) throw new Error("no prompt for input after: " + line); sh.feed(i); });
+    if (sh.pending) throw new Error("dangling prompt after: " + line + " -> " + sh.pending.text);
+    return lines.slice(s.mark).join("\n");
+  };
+  s.write = (rel, text) => { editQ.push(text); return s.cmd("vim " + rel); };
+  s.run = step => step.vim !== undefined ? s.write(step.vim, step.text) : (step.text !== undefined && editQ.push(step.text), s.cmd(step.sh, step.input));
+  s.text = rel => { const n = env.fs[X.P(rel)]; return n && !n.d ? n.x : null; };
+  return s;
+}
+const key = q => q.id + (q.variant || "");
+const Q = id => X.EXAM.find(q => key(q) === id);
+const questions = v => X.EXAM.filter(q => !q.variant || q.variant === v);
+// Replay every model answer in order. mut: { Qid: steps => steps } rewrites one question's steps.
+function replay(v, mut){
+  const s = session();
+  questions(v || "A").forEach(q => { let steps = q.steps.map(x => Object.assign({}, x)); if (mut && mut[q.id]) steps = mut[q.id](steps) || steps; steps.forEach(s.run); });
+  return s;
+}
+const edit = (file, fn) => steps => steps.map(st => st.vim === file ? Object.assign({}, st, { text: fn(st.text) }) : st);
+function check(label, cond, detail){ count++; if (!cond) fail++; console.log((cond ? "PASS " : "FAIL ") + label); if (!cond && detail) console.log("     " + String(detail).split("\n").join("\n     ")); }
+function full(label, s, id){ const g = X.gradeQuestion(Q(id), s.env); check(label + " -> " + g.got + "/" + g.of, g.got === g.of, g.res.filter(r => !r.ok).map(r => "x " + r.msg).concat(g.notes).join("\n")); }
+function miss(label, s, id, re){ const g = X.gradeQuestion(Q(id), s.env), m = g.res.filter(r => !r.ok).map(r => r.msg); check(label + " -> " + g.got + "/" + g.of, m.some(x => re.test(x)), "missed: " + JSON.stringify(m)); return g; }
+function says(label, text, re){ check(label, re.test(text), "output was:\n" + text); }
+
+console.log("== model answers, replayed through the shell, must score 100% ==");
+["A", "B"].forEach(v => { const s = session(); questions(v).forEach(q => { q.steps.forEach(s.run); full(key(q) + " (exam variant " + v + ")", s, key(q)); }); });
+
+console.log("== an untouched system must score 0 ==");
+X.EXAM.forEach(q => { const g = X.gradeQuestion(q, X.newEnv()); check(key(q) + " empty -> " + g.got + "/" + g.of, g.got === 0, g.res.filter(r => r.ok).map(r => "! " + r.msg).join("\n")); });
+
+console.log("== mistakes must lose marks, and the terminal must say what the real tool says ==");
+let s, o;
+s = replay("A", { Q2: edit("yum.yml", t => t.replace("become: true", "Become: yes")) });
+miss("Q2 capital-B Become", s, "Q2", /valid playbook/); miss("Q2 capital-B Become is never run", s, "Q2", /run to completion/);
+says("   the run reports the bad play attribute", s.cmd("ansible-navigator run yum.yml -m stdout"), /ERROR! 'Become' is not a valid attribute for a Play[\s\S]*line 2, column 3/);
+s = replay("A", { Q2: edit("yum.yml", t => t.replace("  become: true\n", "")) });
+miss("Q2 no privilege escalation", s, "Q2", /privilege escalation/); miss("Q2 no privilege escalation: the run fails", s, "Q2", /run to completion/);
+says("   the run reports permission denied and failed=1", s.cmd("ansible-playbook yum.yml"), /Permission denied[\s\S]*failed=1/);
+says("   ... and passes once -b is given", s.cmd("ansible-playbook yum.yml -b"), /failed=0/); full("Q2 with become on the command line", s, "Q2");
+s = replay("A", { Q2: edit("yum.yml", t => t.replace("    - name: Configure the AppStream", "   - name: Configure the AppStream")) });
+o = miss("Q2 bad indentation", s, "Q2", /valid playbook/); check("   the grade carries a parse note", /does not parse as YAML/.test(o.notes.join(" ")), o.notes.join(" "));
+says("   the run reports a YAML syntax error with its line", s.cmd("ansible-navigator run yum.yml -m stdout --syntax-check"), /Syntax Error while loading YAML[\s\S]*line 15/);
+s = replay("A", { Q3: st => st.map(x => x.sh && /run packages/.test(x.sh) ? { sh: "cd .. && ansible-navigator run ansible/packages.yml -m stdout ; cd ansible" } : x) });
+miss("Q3 run from outside the project directory", s, "Q3", /run to completion/);
+says("   no ansible.cfg there, so no inventory", s.lines.join("\n"), /No inventory was parsed[\s\S]*skipping: no hosts matched/);
+s = replay("A", { Q3: edit("packages.yml", t => t.replace(/      when: inventory_hostname in groups\['dev'\] or[^\n]*\n/, "")) });
+miss("Q3 packages on every host", s, "Q3", /php is installed/);
+s = replay("A", { Q3: st => st.concat([{ vim: "packages.yml", text: st.find(x => x.vim).text + "# edited after the run\n" }]) });
+miss("Q3 edited after the run, not run again", s, "Q3", /run to completion/);
+s = replay("A", { Q1: edit("inventory", t => t.replace("[dev]\nservera", "[dev]\nservrea")) });
+miss("Q1 misspelt host", s, "Q1", /servera is the only member/);
+says("   a run reports the host unreachable", s.cmd("ansible-navigator run issues.yml -m stdout"), /fatal: \[servrea\]: UNREACHABLE!/);
+s = replay("A", { Q4: st => st.filter(x => !/collection install/.test(x.sh || "")) });
+miss("Q4 collections never installed", s, "Q4", /installed under/); miss("Q9 then cannot run", s, "Q9A", /run to completion/); miss("Q5 then cannot run", s, "Q5", /run to completion/);
+says("   lvol cannot be resolved", s.cmd("ansible-navigator run lvm.yml -m stdout"), /couldn't resolve module\/action 'community.general.lvol'/);
+says("   the system role is not found", s.cmd("ansible-navigator run timesync.yml -m stdout"), /the role 'redhat.rhel_system_roles.timesync' was not found/);
+s = replay("A", { Q7: st => st.map(x => x.vim === "role.yml" ? Object.assign({}, x, { vim: "roles/role.yml" }) : x) });
+miss("Q7 playbook saved in the wrong directory", s, "Q7", /role.yml is a valid playbook/);
+says("   the run cannot find it", s.lines.join("\n"), /ERROR! the playbook: role.yml could not be found/);
+s = replay("A", { Q7: edit("role.yml", t => t.replace("hosts: webservers", "hosts: all")) });
+miss("Q7 role on all hosts", s, "Q7", /webservers group/);
+s = replay("A", { Q7: edit("roles/apache/tasks/main.yml", t => t.replace("    src: index.html.j2", "    src: index.j2")) });
+miss("Q7 wrong template name", s, "Q7", /renders index.html.j2/);
+says("   the run cannot find the template", s.lines.join("\n"), /Could not find or access 'index.j2'/);
+s = replay("A", { Q7: edit("roles/apache/tasks/main.yml", t => t.replace("    permanent: true", "    permanant: true")) });
+says("Q7 misspelt module argument is rejected by the run", s.lines.join("\n"), /Unsupported parameters for \(ansible.posix.firewalld\) module: permanant/);
+s = replay("A", { Q9: edit("lvm.yml", t => t.replace("msg: Could not create logical volume at that size", "msg: Could not create logical volume of that size")) });
+miss("Q9 wrong wording of the size message", s, "Q9A", /exactly/);
+s = replay("A", { Q9: edit("lvm.yml", t => t.replace(/      when: "'research' in ansible_facts\['lvm'\]\['vgs'\]"\n/, "")) });
+says("Q9 unguarded block fails where the volume group is absent", s.lines.join("\n"), /fatal: \[serverd\]: FAILED! => .*Volume group research does not exist/);
+s = replay("A", { Q10: edit("hosts.yml", t => t.replace("hosts: all", "hosts: dev")) });
+miss("Q10 facts gathered from the dev hosts only", s, "Q10", /Facts are gathered/);
+s = replay("A", { Q10: edit("hosts.j2", t => t.replace("{% endfor %}\n", "")) });
+miss("Q10 unclosed for loop", s, "Q10", /loops over every host/);
+says("   the run reports a template error", s.lines.join("\n"), /template error while templating string/);
+s = replay("A", { Q10: edit("hosts.yml", t => t.replace("src: hosts.j2", "src: /home/kiosk/ansible/hosts.j2")) });
+miss("Q10 template path from another machine", s, "Q10", /rendered to/);
+says("   the run cannot find the template", s.lines.join("\n"), /Could not find or access '\/home\/kiosk\/ansible\/hosts.j2'/);
+s = replay("A", { Q14: st => [{ vim: "secret.txt", text: "redhat123\n" }, { vim: "locker.yml", text: st[1].text }, { sh: "ansible-vault encrypt locker.yaml --vault-password-file=secret.txt" }] });
+miss("Q14 encrypts locker.yaml, a file that does not exist", s, "Q14", /is encrypted/);
+s = replay("A", { Q12: edit("webcontent.yml", t => t.replace('mode: "2775"', "mode: 2775")) });
+miss("Q12 unquoted 2775", s, "Q12", /set group ID/);
+s = replay("A", { Q13: edit("hwreport.yml", t => t.replace("rh294/hwreport.empty", "rh294/hwreport.missing")) });
+miss("Q13 wrong download URL", s, "Q13", /downloaded by the playbook/);
+says("   the run reports a 404", s.lines.join("\n"), /HTTP Error 404: Not Found/);
+s = replay("A", { Q14: st => [st[0], { sh: "ansible-vault create locker.yml", input: ["redhat321", "redhat321"], text: st[1].text }] });
+miss("Q14 vault created with a different, typed password", s, "Q14", /opens with the password/);
+s = replay("A", { Q14: st => [st[0], { vim: "locker.yml", text: st[1].text }] });
+miss("Q14 vault left in plain text", s, "Q14", /is encrypted/);
+s = replay("A", { Q15: st => st.map(x => /run users/.test(x.sh || "") ? { sh: "ansible-navigator run users.yml -m stdout --ask-vault-pass", input: ["redhat123"] } : x) });
+miss("Q15 vault password typed at a prompt", s, "Q15", /using the vault password file/);
+s = replay("A", { Q15: st => st.map(x => /run users/.test(x.sh || "") ? { sh: "ansible-navigator run users.yml -m stdout" } : x) });
+miss("Q15 no vault password supplied", s, "Q15", /using the vault password file/);
+says("   the run cannot decrypt", s.lines.join("\n"), /ERROR! Attempting to decrypt but no vault secrets found/);
+s = replay("A", { Q15: edit("users.yml", t => t.replace(/    - name: Ensure the devops group exists[\s\S]*?groups\['test'\]\n\n/, "")) });
+miss("Q15 devops group never created", s, "Q15", /devops group exists/);
+says("   the run fails on the missing group", s.lines.join("\n"), /Group devops does not exist/);
+s = replay("A", { Q15: edit("users.yml", t => t.replace("        - item.job == 'manager'\n        - inventory_hostname in groups['prod']", "        - inventory_hostname in groups['prod'] and and item.job == 'manager'")) });
+miss("Q15 'and and' in a condition", s, "Q15", /job description of manager are created/);
+says("   the run reports the failed conditional", s.lines.join("\n"), /The conditional check .* failed/);
+s = replay("A", { Q16: st => [st[0], { sh: "ansible-vault decrypt sal.yml", input: ["insecure4sure"] }] });
+miss("Q16 vault left decrypted", s, "Q16", /still encrypted/);
+s = replay("A", { Q16: st => [st[0], { sh: "ansible-vault rekey sal.yml", input: ["wrongpass"] }] });
+miss("Q16 wrong current password", s, "Q16", /new password/);
+says("   rekey refuses", s.lines.join("\n"), /ERROR! Decryption failed/);
+
+console.log("== other valid styles must still score 100% ==");
+s = replay("A", {
+  Q1: edit("ansible.cfg", t => "[defaults]\ninventory = ./inventory\ncollections_path = ./collections\nroles_path = ./roles\nremote_user = ops\n\n[privilege_escalation]\nbecome = true\nbecome_method = sudo\n"),
+  Q3: st => [{ vim: "packages.yml", text: "- name: packages\n  hosts: all\n  tasks:\n    - name: Install php and mariadb\n      yum:\n        name:\n          - php\n          - mariadb\n        state: latest\n      when: inventory_hostname in groups['dev'] or inventory_hostname in groups['test'] or inventory_hostname in groups['prod']\n    - name: Install Development Tools\n      yum:\n        name: \"@RPM Development tools\"\n        state: present\n      when: inventory_hostname in groups['dev']\n    - name: Update All\n      yum:\n        name: '*'\n        state: latest\n      when: \"'dev' in group_names\"\n" }, { sh: "ansible-playbook packages.yml --syntax-check && ansible-playbook packages.yml" }],
+  Q4: st => st.map(x => /collection install/.test(x.sh || "") ? { sh: "ansible-galaxy collection install -r collections/requirements.yml" } : x),
+  Q6: st => st.map(x => /role install/.test(x.sh || "") ? { sh: "ansible-galaxy install -r roles/requirements.yml" } : x),
+  Q14: st => [{ sh: "echo redhat123 > secret.txt" }, { vim: "ansible.cfg", text: "[defaults]\ninventory = ./inventory\ncollections_path = ./collections\nroles_path = ./roles\nvault_password_file = ./secret.txt\nremote_user = ops\n\n[privilege_escalation]\nbecome = true\n" }, { vim: "locker.yml", text: "pw_developer: Imadev\npw_manager: Imamgr\n" }, { sh: "ansible-vault encrypt locker.yml" }],
+  Q15: st => st.map(x => /run users/.test(x.sh || "") ? { sh: "ansible-playbook users.yml" } : (x.vim === "users.yml" ? Object.assign({}, x, { text: x.text.replace("      when:\n        - item.job == 'developer'\n        - inventory_hostname in groups['dev'] or inventory_hostname in groups['test']", "      when: (inventory_hostname in groups['dev'] and item.job == 'developer') or (inventory_hostname in groups['test'] and item.job == 'developer')").replace(/  become: true\n/, "") }) : (/^wget/.test(x.sh || "") ? { sh: "curl -O http://content.example.com/rh294/user_list.yml" } : x))),
+  Q16: st => [st[0], { sh: "ansible-vault rekey sal.yml" }, { sh: "ansible-vault rekey sal.yml --ask-vault-pass", input: ["insecure4sure", "secure1234", "secure1234"] }]
+});
+says("Q16 with a vault file in ansible.cfg, a plain rekey tries that password and fails", s.lines.join("\n"), /ERROR! Decryption failed[^\n]*sal.yml/);
+full("Q16 rekey with --ask-vault-pass alongside the configured vault file", s, "Q16");
+full("Q1 relative paths, become and (later) a vault file in ansible.cfg", s, "Q1");
+full("Q3 short module names, become from ansible.cfg, ansible-playbook chained with &&", s, "Q3");
+full("Q4 no -p, relies on collections_path", s, "Q4");
+full("Q6 'ansible-galaxy install' without -p", s, "Q6");
+full("Q14 plain file encrypted afterwards, password from ansible.cfg", s, "Q14");
+full("Q15 one-line when, curl -O, vault file from ansible.cfg, no become in the play", s, "Q15");
+s = replay("B", {
+  Q3: edit("packages.yml", t => "---\n- name: php and mariadb\n  hosts: dev,test,prod\n  become: yes\n  tasks:\n    - ansible.builtin.package:\n        name: \"{{ item }}\"\n        state: present\n      loop: [php, mariadb]\n- name: dev only\n  hosts: dev\n  become: yes\n  tasks:\n    - dnf:\n        name: \"@rpm-development-tools\"\n    - dnf:\n        name: \"*\"\n        state: latest\n"),
+  Q7: st => [{ sh: "mkdir -p roles/apache/tasks roles/apache/templates roles/apache/vars roles/apache/handlers" },
+    { vim: "roles/apache/tasks/main.yml", text: "---\n- name: install\n  yum:\n    name: \"{{ item }}\"\n    state: latest\n  loop: \"{{ packages }}\"\n- name: start\n  service:\n    name: \"{{ item }}\"\n    enabled: yes\n    state: started\n  loop: \"{{ services }}\"\n- name: firewall\n  ansible.posix.firewalld:\n    service: http\n    state: enabled\n    immediate: true\n    permanent: true\n- name: template\n  template:\n    dest: /var/www/html/index.html\n    src: index.html.j2\n  notify: restart httpd\n" },
+    { vim: "roles/apache/templates/index.html.j2", text: "Welcome to {{ ansible_fqdn }} is on {{ ansible_default_ipv4.address }}\n" },
+    { vim: "roles/apache/vars/main.yml", text: "---\npackages:\n  - httpd\n  - firewalld\nservices:\n  - httpd\n  - firewalld\n" },
+    { vim: "roles/apache/handlers/main.yml", text: "---\n- name: restart httpd\n  service:\n    name: httpd\n    state: restarted\n" },
+    { vim: "role.yml", text: "---\n- name: web tier\n  hosts: all\n  become: true\n  tasks:\n    - name: deploy role to the web servers\n      include_role:\n        name: apache\n      when: inventory_hostname in groups['webservers']\n" },
+    { sh: "ansible-navigator run role.yml -m stdout" }],
+  Q16: st => [{ sh: "curl -o sal.yml http://content.example.com/rh294/sal.yml && ansible-vault decrypt sal.yml", input: ["insecure4sure"] }, { sh: "ansible-vault encrypt sal.yml", input: ["secure1234", "secure1234"] }],
+  Q8: edit("roles.yml", t => "---\n- name: deploy roles on specific host groups\n  hosts: all\n  become: true\n  tasks:\n    - name: deploy balancer role in balancers host group\n      include_role:\n        name: balancer\n      when: inventory_hostname in groups['balancers']\n- name: deploy roles on specific host groups\n  hosts: all\n  become: true\n  tasks:\n    - name: deploy phpinfo role to webservers group\n      include_role:\n        name: phpinfo\n      when: inventory_hostname in groups['webservers']\n"),
+  Q11: edit("issues.yml", t => "- name: issues\n  hosts: all\n  become: true\n  tasks:\n    - copy:\n        dest: /etc/issue\n        content: |\n          {% if 'dev' in group_names %}Development{% elif 'test' in group_names %}Test{% elif 'prod' in group_names %}Production{% endif %}\n")
+});
+full("Q3 two plays targeted by hosts:", s, "Q3");
+full("Q7 hand-made role: vars file, handler, include_role + when", s, "Q7");
+says("   the handler runs for the hosts that changed", s.lines.join("\n"), /RUNNING HANDLER \[apache : restart httpd\]/);
+full("Q11 single task with a Jinja conditional", s, "Q11");
+full("Q8 two plays on all hosts with include_role and when", s, "Q8");
+full("Q9B still passes in that session", s, "Q9B");
+full("Q16 curl -o, decrypt, then encrypt with the new password", s, "Q16");
+
+console.log("== the shell behaves like a shell ==");
+s = session();
+s.cmd("cd ansible"); s.write("ansible.cfg", "[defaults]\nvault_password_file = ./nopass.txt\n"); s.write("p.yml", "- hosts: all\n  tasks:\n    - debug:\n        msg: hi\n");
+says("a configured vault password file that does not exist stops every run", s.cmd("ansible-playbook p.yml"), /ERROR! The vault password file \/home\/student\/ansible\/nopass.txt was not found/);
+s = session();
+says("pwd starts in the home directory", s.cmd("pwd"), /^\/home\/student$/);
+says("cd into a missing directory", s.cmd("cd nowhere"), /bash: cd: nowhere: No such file or directory/);
+says("unknown command", s.cmd("ansibel --version"), /bash: ansibel: command not found/);
+says("vim into a missing directory is refused", s.write("ansible/roles/x/tasks/main.yml", "x"), /E212/);
+s.cmd("cd ansible && mkdir -p a/b && touch a/b/f.yml && echo hello > a/note.txt && cp -r a c && mv c/note.txt c/n2.txt && rm -r a");
+says("mkdir, touch, echo >, cp -r, mv, rm -r", s.cmd("ls -R"), /c:\nb\/  n2\.txt\n\n\.\/c\/b:\nf\.yml/);
+says("cat reads a file", s.cmd("cat c/n2.txt"), /^hello$/);
+says("writing outside the home directory is refused", s.cmd("touch /etc/ansible/x"), /Permission denied/);
+check("tab completion completes a unique path", s.sh.complete("cat c/n").line === "cat c/n2.txt ", s.sh.complete("cat c/n").line);
+check("tab completion lists ambiguous commands", s.sh.complete("ansible-").list.length > 3, JSON.stringify(s.sh.complete("ansible-")));
+says("a failed command stops an && chain", s.cmd("cd nowhere && echo reached"), /^bash: cd: nowhere: No such file or directory$/);
+says("ansible --version shows that no project config is in use yet", s.cmd("ansible --version"), /config file = \/etc\/ansible\/ansible.cfg/);
+says("ad hoc ping without an inventory matches nothing", s.cmd("ansible all -m ping"), /No inventory was parsed/);
+says("ansible-doc documents a builtin module", s.cmd("ansible-doc file"), /> ANSIBLE\.BUILTIN\.FILE[\s\S]*= path[\s\S]*EXAMPLES:/);
+says("ansible-doc cannot see a collection that is not installed", s.cmd("ansible-doc community.general.lvol"), /not found in/);
+says("ansible.posix ships with the environment", s.cmd("ansible-navigator doc firewalld -m stdout"), /> ANSIBLE\.POSIX\.FIREWALLD/);
+says("installing ansible-navigator needs sudo", s.cmd("dnf install ansible-navigator -y"), /superuser privileges/);
+says("sudo dnf install ansible-navigator reports it installed", s.cmd("sudo dnf install ansible-navigator -y"), /already installed/);
+says("podman login accepts the registry credentials", s.cmd("podman login utility.lab.example.com", ["admin", "redhat"]), /Login Succeeded!/);
+s.cmd("mkdir roles"); s.cmd("ansible-galaxy init roles/apache");
+says("ansible-galaxy init roles/apache builds the skeleton in place", s.cmd("tree roles/apache"), /tasks\n│   └── main\.yml[\s\S]*8 directories, 8 files/);
+says("a 404 download fails", s.cmd("wget http://content.example.com/rh294/nothing.txt"), /404 Not Found/);
+s = replay("A");
+says("ansible-doc sees a collection once it is installed", s.cmd("ansible-doc -s lvol"), /vg:/);
+says("ansible-navigator inventory --list prints the groups", s.cmd("ansible-navigator inventory -y --list -m stdout"), /"webservers": \{\s+"children": \[\s+"prod"/);
+says("ad hoc ping reaches the web servers", s.cmd("ansible webservers -m ping"), /serverb \| SUCCESS[\s\S]*serverc \| SUCCESS/);
+says("a second run of an unchanged playbook is idempotent", s.cmd("ansible-navigator run issues.yml -m stdout"), /servera\s+: ok=2\s+changed=0 /);
+says("cat on a vault shows ciphertext, not the secret", s.cmd("cat locker.yml"), /^\$ANSIBLE_VAULT;1\.1;AES256\n[0-9a-f\n]+$/);
+says("--check runs but is not recorded as a run", s.cmd("ansible-navigator run issues.yml -m stdout --check"), /PLAY RECAP/);
+says("the installed role's README is there to read", s.cmd("cat collections/ansible_collections/redhat/rhel_system_roles/roles/timesync/README.md"), /timesync_ntp_servers/);
+check("no line of any model run is a simulator notice", !replay("B").lines.some(l => /^sim:/.test(l)), replay("B").lines.filter(l => /^sim:/.test(l)).join("\n"));
+
+console.log("== the Content Security Policy matches the scripts that ship ==");
+const csp = (page.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+const scripts = [...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+check("the page declares a policy that blocks everything by default", /default-src 'none'/.test(csp) && !/script-src[^;]*unsafe/.test(csp), csp);
+scripts.forEach((sc, i) => check("script " + (i + 1) + " of " + scripts.length + " is allowed by its hash", csp.indexOf("'sha256-" + require("crypto").createHash("sha256").update(sc).digest("base64") + "'") >= 0, "a script changed after the policy was written: rebuild the hashes in the meta tag"));
+check("the policy comes before the first script", page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
+
+console.log(fail ? ("\n" + fail + " of " + count + " CHECKS FAILED") : ("\nALL " + count + " CHECKS PASSED"));
+process.exit(fail ? 1 : 0);
