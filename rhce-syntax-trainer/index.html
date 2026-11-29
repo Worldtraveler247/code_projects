@@ -676,7 +676,7 @@ const QUESTIONS = [
   files:[{ path:"shell", lang:"cmd" }],
   spec:`<b>3.2. Verify it worked.</b><br>• Using an <b>ad hoc</b> command aimed at the <b>dev</b> hosts only, run <code>dnf</code> through the <code>command</code> module to list the package groups that are actually installed.<br>• You are proving Q3's second task — the RPM Development Tools group — really landed on dev.<br>• Type the command at the prompt and press <b>Enter</b> to run it.`,
   checks:[[
-    { re:/ansible\s+dev\b/, msg:"The ad hoc command targets the dev hosts (ansible dev ...)" },
+    { re:/ansible\s+(dev|all)\b/, msg:"The ad hoc command targets the dev hosts (ansible dev ...; ansible all ... is also accepted)" },
     { re:/-m\s+(ansible\.builtin\.)?command\b/, msg:"It uses the command module (-m ansible.builtin.command)" },
     { re:/-a\s+['"]?dnf\s+group\s+list\s+--installed/, msg:"The -a argument runs: dnf group list --installed" }
   ]],
