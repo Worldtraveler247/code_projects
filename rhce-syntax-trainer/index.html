@@ -635,7 +635,7 @@ const QUESTIONS = [
     { fn:t => near(t, /(ansible\.builtin\.)?dnf\s*:/, [/(^|[-\[,'"]\s*)php(?![-\w])/, /(^|[-\[,'"]\s*)mariadb\b/], 340), msg:"One dnf task installs php and mariadb together as a list" },
     { re:/state\s*:\s*present/, msg:"Package installs use state: present" },
     { fn:t => t.split("\n").some(l => /when\s*:/.test(l) && ((/groups\[['"]dev['"]\]/.test(l) && /groups\[['"]test['"]\]/.test(l) && /groups\[['"]prod['"]\]/.test(l)) || (/['"]dev['"]\s+in\s+group_names/.test(l) && /['"]test['"]\s+in\s+group_names/.test(l) && /['"]prod['"]\s+in\s+group_names/.test(l)))), msg:"A when condition testing membership in dev, test AND prod groups" },
-    { re:/@RPM Development Tools/, msg:"The group is named with the @ prefix: '@RPM Development Tools'" },
+    { re:/@RPM Development Tools/, msg:"The group is named with the @ prefix: \"@RPM Development Tools\"" },
     { fn:t => t.split("\n").filter(l => /when\s*:/.test(l) && (/groups\[['"]dev['"]\]/.test(l) || /['"]dev['"]\s+in\s+group_names/.test(l)) && !/test|prod/.test(l)).length >= 2, msg:"Two when conditions restricted to dev hosts only (group install + full update)" },
     { re:/name\s*:\s*['"]?\*['"]?/, msg:"The update task targets name: '*'" },
     { re:/state\s*:\s*latest/, msg:"The update task uses state: latest" }
@@ -647,7 +647,7 @@ const QUESTIONS = [
   • Putting php and mariadb in <b>one</b> dnf task installs them in a single transaction, so dependencies resolve together.<br>
   • <code>name: '*'</code> with <code>state: latest</code> means "every installed package, brought current" — very different from <code>present</code>, which only guarantees existence.</p>
   <h4>The tech underneath</h4>
-  <p><code>groups</code> is a magic variable — a dictionary of every inventory group and its hosts — and <code>inventory_hostname</code> is the host's name as the controller knows it. The <code>@</code> in <code>'@RPM Development Tools'</code> tells dnf "this is a package group, not a package"; the group itself is defined in the repo metadata from Q2, which is why this task can't work before repo.sh has run.</p>
+  <p><code>groups</code> is a magic variable — a dictionary of every inventory group and its hosts — and <code>inventory_hostname</code> is the host's name as the controller knows it. The <code>@</code> in <code>\"@RPM Development Tools\"</code> tells dnf "this is a package group, not a package"; the group itself is defined in the repo metadata from Q2, which is why this task can't work before repo.sh has run.</p>
   <div class="tie"><b>How it ties in:</b> the php stack you just installed on the prod hosts (serverb, serverc) is what Q7's Apache role and Q8's phpinfo role serve content with later. And notice the pattern — one play + guards — because Q8 uses the same trick with <code>group_names</code>.</div>`
 },
 {
@@ -2622,7 +2622,7 @@ ansible all -m ansible.builtin.yum_repository -a "name='AppStream' description='
       when: inventory_hostname in groups['dev'] or inventory_hostname in groups['test'] or inventory_hostname in groups['prod']
     - name: Install the RPM Development Tools group
       ansible.builtin.dnf:
-        name: '@RPM Development Tools'
+        name: \"@RPM Development Tools\"
         state: present
       when: inventory_hostname in groups['dev']
     - name: Update all packages on dev
