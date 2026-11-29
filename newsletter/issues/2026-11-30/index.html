@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Monday, November 30, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Nov 30, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Monday, November 30, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Snowflake Customer Account Credential-Theft Campaign</h2>
+        
+            
+            <p>If you've ever been told &quot;we don't require multi-factor authentication for every customer account,&quot; here's the incident that should change your mind. In the spring of 2024, attackers walked into more than a hundred Snowflake customer environments using nothing more exotic than usernames and passwords that were already sitting in stolen-credential dumps. No exploit, no zero-day. Here's how it actually happened.</p>
+<p>You'll often hear this called a credential-stuffing campaign, but that label isn't quite right, and it's worth saying so out loud. The attacker, tracked by the security firm Mandiant as UNC5537, wasn't automating password guesses against a login page. The credentials were already stolen — mostly pulled from infostealer malware that had infected employees' and contractors' own computers, computers that had nothing to do with Snowflake at all, going back in some cases years before anyone used them.</p>
+<p>Walk through the chain. First, malware on individual machines quietly harvested saved usernames and passwords, including logins for Snowflake customer accounts, and dumped them into criminal marketplaces. Second, the attacker collected those credentials and simply logged in — because the accounts had single-factor authentication only, no MFA, and Snowflake at the time did not require it. Third, many of those same customer accounts also had no network allow-list restricting logins to trusted office or VPN ranges, so a login from anywhere in the world looked no different from a login from the customer's own office. Fourth, once inside, the attacker ran the same handful of SQL commands across dozens of tenants to stage and pull out customer data at scale, then began extorting victims directly.</p>
+<p>The root cause, in one sentence: customer accounts protected by a password alone met attackers holding passwords that were never secret to begin with.</p>
+<p>Here's what held, and it's the most important sentence in this story. Snowflake, Mandiant, and CrowdStrike jointly investigated and found no evidence of a vulnerability, misconfiguration, or breach of Snowflake's own platform. The multi-tenant isolation between customer environments did its job — one customer's compromised account never gave the attacker a path into another customer's data. This stayed a customer-identity problem, not a platform problem.</p>
+<p>So what would a senior engineer flag here? First, multi-factor authentication isn't a setting you leave to each customer's judgment if you're the platform — Snowflake itself later moved to enforce MFA by default for new accounts. Second, a password that already leaked once is a password that's compromised forever, which is why credential-exposure monitoring and mandatory rotation matter more than password complexity rules. A senior engineer reviewing any SaaS or cloud account would specifically check whether MFA is enforced platform-wide rather than opt-in, and whether login attempts are restricted to known network ranges — because in this incident, either control alone would likely have stopped it cold.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mid-April 2024</td>
+<td>Snowflake and Mandiant later identify this as the start of a marked increase in threat activity against customer accounts</td>
+</tr>
+<tr>
+<td>April 14–25, 2024</td>
+<td>Per AT&amp;T's own SEC filing, an attacker accessed AT&amp;T's Snowflake workspace and exfiltrated files containing customer call and text metadata (primary: AT&amp;T Form 8-K)</td>
+</tr>
+<tr>
+<td>April 19, 2024</td>
+<td>AT&amp;T says it first learned of the claimed data theft (primary: AT&amp;T Form 8-K)</td>
+</tr>
+<tr>
+<td>May 23, 2024</td>
+<td>Snowflake becomes aware of potentially unauthorized access to certain customer accounts (primary: Snowflake)</td>
+</tr>
+<tr>
+<td>May 30–31, 2024</td>
+<td>Snowflake and initial reporting publicly disclose the campaign</td>
+</tr>
+<tr>
+<td>June 2, 2024</td>
+<td>Snowflake, Mandiant, and CrowdStrike issue a joint statement: no evidence of a breach of Snowflake's platform; a targeted campaign against accounts using single-factor authentication</td>
+</tr>
+<tr>
+<td>June 10, 2024</td>
+<td>Mandiant publishes its full UNC5537 analysis, reporting upward of 165 potentially exposed organizations notified (primary: Mandiant/Google Cloud)</td>
+</tr>
+<tr>
+<td>July 12, 2024</td>
+<td>AT&amp;T files a Form 8-K (Item 1.05) disclosing the breach publicly, after DOJ-approved disclosure delays on May 9 and June 5 (primary: SEC EDGAR)</td>
+</tr>
+<tr>
+<td>July 2024</td>
+<td>Snowflake gives administrators the ability to enforce mandatory MFA for their accounts</td>
+</tr>
+<tr>
+<td>October 2024</td>
+<td>Snowflake begins enforcing MFA by default for human users on newly created accounts</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Customer accounts were protected by password alone; multi-factor authentication was available but not required or enforced</td>
+<td>IA-2 — Identification and Authentication (Organizational Users)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Compromised credentials had no history of rotation or invalidation even after appearing in infostealer dumps, so a password stolen years earlier was still valid at login time</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>3</td>
+<td>No network allow-list restricted which source IPs or ranges could authenticate to many affected customer tenants, so a login from anywhere looked identical to a login from a trusted location</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Anomalous authentication and large-scale data-staging activity across many customer tenants ran for weeks before detection, with no account-level monitoring catching the pattern early</td>
+<td>AU-6 — Audit Record Review, Analysis, and Reporting</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>The core platform-isolation control held completely: Snowflake, Mandiant, and CrowdStrike's joint investigation found no vulnerability, misconfiguration, or breach of Snowflake's own infrastructure, and compromising one customer's account never gave the attacker a path into a different customer's environment — the multi-tenant boundary did exactly what it was supposed to do. Naming that distinction specifically — &quot;the platform's tenant isolation held; this was entirely a customer-side identity failure&quot; — is the senior-level detail, because it separates a vendor's shared responsibility from a customer's own configuration choices, which is precisely the line a cloud security engineer is expected to draw in a post-incident review.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion" target="_blank" rel="noopener noreferrer">Mandiant / Google Cloud — UNC5537 Targets Snowflake Customer Instances for Data Theft and Extortion (primary)</a></li>
+<li><a href="https://www.sec.gov/Archives/edgar/data/732717/000073271724000046/0000732717-24-000046-index.htm" target="_blank" rel="noopener noreferrer">AT&amp;T — Form 8-K, Item 1.05 Material Cybersecurity Incident, filed July 12, 2024 (primary)</a></li>
+<li><a href="https://medium.com/snowflake/detecting-and-preventing-unauthorized-user-access-d67be8bd66f6" target="_blank" rel="noopener noreferrer">Snowflake — Detecting and Preventing Unauthorized User Access (primary)</a></li>
+<li><a href="https://www.theregister.com/2024/07/10/snowflake_mandatory_mfa/" target="_blank" rel="noopener noreferrer">The Register — Snowflake to make MFA mandatory after Ticketmaster, Santander hacks</a></li>
+<li><a href="https://www.techtarget.com/cybersecurity/news/366587555/Snowflake-No-evidence-of-platform-breach" target="_blank" rel="noopener noreferrer">TechTarget — Snowflake: No evidence of platform breach</a></li>
+<li><a href="https://www.techtarget.com/cybersecurity/news/366588655/Mandiant-Exposed-credentials-led-to-Snowflake-attacks" target="_blank" rel="noopener noreferrer">TechTarget — Mandiant: 'Exposed credentials' led to Snowflake attacks</a></li>
+<li><a href="https://www.securityweek.com/snowflake-attacks-mandiant-links-data-breaches-to-infostealer-infections/" target="_blank" rel="noopener noreferrer">SecurityWeek — Snowflake Attacks: Mandiant Links Data Breaches to Infostealer Infections</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> Day 74 moves to the internet-facing edge exploitation family — a candidate is the Citrix Bleed (CVE-2023-4966) mass-exploitation campaign, a different family from today's identity-and-credential-compromise topic.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Disable Accounts the Moment Employment Ends</h2>
+        
+            <h3>The Advice</h3>
+            <p>Disable a departing employee's access the moment their employment ends, across every system they touched, not just the primary directory, and never leave that step for the next scheduled offboarding batch.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Most organizations are good at onboarding and sloppy at offboarding. A new hire gets an account the day they start, but when someone leaves, their access often lingers for days or weeks: a forgotten VPN credential, a mobile device still synced to email, an API key a departed developer generated for a side project. Every one of those is a live door that nobody is watching anymore. The incident class this control stops is the disgruntled or simply careless former employee (or an attacker who compromised their credentials on the way out) using access that should already be gone — pulling customer data, sabotaging a deployment, or logging back into systems the rest of the security team assumes are locked.</p>
+<p>CIS Controls v8 addresses this directly in Safeguard 6.2, &quot;Establish an Access Revoking Process,&quot; which calls for a documented, preferably automated process to revoke access immediately when someone is terminated, and recommends disabling rather than deleting the account so the audit trail survives. NIST SP 800-53's PS-4, Personnel Termination, backs this from the federal side: it requires disabling system access within an organization-defined time period after termination and revoking the person's authenticators and credentials — leaving the exact window up to the organization, which is exactly why a senior engineer pushes that window toward zero instead of letting it drift.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Build the account inventory first.</strong> You cannot disable what you don't know exists. Tie every system — directory, VPN, SaaS apps, cloud consoles, code repositories, physical badge access — back to a single list of accounts per employee.</li>
+<li><strong>Make HR's termination action the trigger, not a ticket in a queue.</strong> Integrate the HR system or identity provider so that marking someone terminated automatically fires account disablement, rather than relying on IT to notice and act.</li>
+<li><strong>Disable, don't delete, on day one.</strong> Immediate disablement kills the access; keeping the account (locked) preserves logs and audit history for any later investigation.</li>
+<li><strong>Revoke everything tied to the person, not just their main login.</strong> API keys, SSH keys, OAuth tokens, mobile device enrollment, and shared-password access all need their own cleanup step in the same process.</li>
+<li><strong>Verify it actually worked.</strong> Pick a sample of recent departures each month and confirm, system by system, that their accounts are disabled and their credentials no longer authenticate — don't just confirm the offboarding ticket was marked closed.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;HR doesn't tell us the same day, and we have dozens of systems to check manually.&quot; The senior-engineer rebuttal: that's an argument for automating the trigger, not for accepting the delay. Start with the one or two systems that carry the most risk — email and VPN — and get those disabling automatically from the HR or identity-provider termination event. Every manual system you add after that shrinks the gap further. A partial fix today beats a perfect process that never ships.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://controls-assessment-specification.readthedocs.io/en/latest/control-6/control-6.2.html" target="_blank" rel="noopener noreferrer">CIS Controls Assessment Specification — 6.2: Establish an Access Revoking Process</a></li>
+<li><a href="https://www.stigviewer.com/controls/800-53/PS-4" target="_blank" rel="noopener noreferrer">STIG Viewer — NIST SP 800-53 Rev. 5, PS-4: Personnel Termination</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Why CrashLoopBackOff Doesn&#39;t Mean What You Think</h2>
+        
+            
+            <p>If you've worked anywhere near Kubernetes, you've seen this status message: CrashLoopBackOff. Here's the thing — that message isn't actually telling you what's broken. It's telling you how the cluster is reacting to something else being broken, and that difference is exactly what separates a junior fix from a senior fix.</p>
+<p>In plain English: a pod is Kubernetes' smallest deployable unit — one or more containers running together as a single thing. CrashLoopBackOff means the container inside that pod keeps starting, exiting, and getting restarted, and the cluster is now waiting longer and longer between each restart attempt — that's the &quot;back off&quot; part. It's not an error by itself. It's a loop counter.</p>
+<p>Why does that matter in production? Because the real cause is always somewhere else — a missing environment variable, a database the app can't reach yet, a config file that doesn't exist at the path the app expects, or the app simply running out of memory and getting killed. The senior take is this: a junior engineer sees CrashLoopBackOff and restarts the pod, or deletes it and lets it reschedule. A senior engineer goes straight for the exit code and the logs from the previous attempt, because restarting a pod that's crashing for a real reason just buys you the exact same crash again, thirty seconds later.</p>
+<p>Here's the failure mode a senior would flag: someone bumps the replica count or adds a liveness probe retry to &quot;fix&quot; a CrashLoopBackOff, and the pod keeps crash-looping anyway — because nothing about the actual cause changed. That's like turning up the volume on a smoke alarm instead of checking why it's going off.</p>
+<p>Think of it like a car that won't start, and every time you turn the key, it cranks for a second, dies, and the gap before you're allowed to try again gets longer each time. The dashboard light that says &quot;won't start&quot; isn't the problem — it's just reporting the symptom. You don't fix a car by turning the key harder or more often. You pop the hood and find out if it's the battery, the fuel line, or something else entirely. CrashLoopBackOff is that dashboard light, not the broken part.</p>
+<p>So here's a natural way to open this at work: &quot;Before we add another retry or liveness tweak, what's actually in the previous container's logs — do we know why it's exiting?&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>CrashLoopBackOff is the cluster describing its own restart behavior, not diagnosing the underlying failure — the real cause is almost always in the exit code and the previous container's logs.</li>
+<li>Restarting or rescheduling a crash-looping pod without checking why it's exiting just reproduces the same crash on a short delay.</li>
+<li>The three most common root causes behind a CrashLoopBackOff are a missing or wrong configuration value, a dependency the app can't reach yet, and the container getting OOM-killed for exceeding its memory limit.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;If a pod is in CrashLoopBackOff, what's the very first thing you check, and why that instead of just restarting it?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Every major cloud provider is about to spend a week telling you that AI agents can't keep borrowing your credentials — because right now, most of them still do. Two stories today: what Amazon Web Services is walking into its biggest conference of the year with on agent identity, and a Drupal flaw that an AI scanner caught before any human reported it.</p>
+<p>Start with Amazon Web Services. Re:Invent, AWS's flagship conference, opens tomorrow in Las Vegas and runs through December 4th, and the company's own security blog previewed its identity and governance track this week. The headline problem AWS is naming out loud: AI agents now act on their own across the systems teams run — reading data, calling APIs, kicking off workflows — and most organizations are still handing them the same kind of broad, long-lived access they'd hand a human employee. AWS's push, building on tools like Bedrock AgentCore Identity introduced last year, is to give every agent its own distinct identity with temporary, scoped credentials instead of a shared, persistent one. Here's my take: an agent is not a person logging in once a day — it's software that can act thousands of times an hour — so the access-review model built for humans doesn't hold up. If you're building anything agentic, the question to ask isn't &quot;does this agent have enough access,&quot; it's &quot;what's the smallest, shortest-lived grant that still lets it do its job.&quot;</p>
+<p>Next up, Drupal. On November 18th, the Drupal Security Team shipped advisory SA-CORE-2026-017, patching a critical flaw, CVE-2026-132165, in Drupal's own installer script, install.php. Under certain conditions, a remote attacker could reach that script on an already-configured site and trigger the installation routine again, which can lead to full code execution. CISA added it to the Known Exploited Vulnerabilities catalog on November 24th. What makes this one worth knowing: it was found by Anthropic's OSS Scanner, an automated service launched in October that hunts for vulnerabilities in open-source projects that opt in — meaning the people defending the code are now using AI to find these holes before attackers find them first. My read: the lesson here isn't about Drupal specifically, it's that an installer script nobody thinks about after day one is still attack surface years later, and &quot;we set that up a long time ago&quot; is not the same as &quot;that's locked down.&quot;</p>
+<p>So here's the through-line: whether it's an AI agent with too much standing access or an installer script nobody's looked at since launch, the senior move is the same — assume the forgotten door is still unlocked until you've checked it yourself.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://aws.amazon.com/blogs/security/your-aws-security-identity-and-governance-guide-to-reinvent-2026/" target="_blank" rel="noopener noreferrer">AWS Security Blog — Your AWS Security, Identity, and Governance Guide to re:Invent 2026</a> (primary)</li>
+<li><a href="https://aws.amazon.com/blogs/security/securing-ai-agents-with-amazon-bedrock-agentcore-identity" target="_blank" rel="noopener noreferrer">AWS Security Blog — Securing AI Agents with Amazon Bedrock AgentCore Identity</a> (primary)</li>
+<li><a href="https://www.drupal.org/sa-core-2026-017" target="_blank" rel="noopener noreferrer">Drupal.org — SA-CORE-2026-017</a> (primary)</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities Catalog</a> (primary)</li>
+<li><a href="https://thehackernews.com/2026/11/drupal-patches-critical-installer-flaw.html" target="_blank" rel="noopener noreferrer">The Hacker News — Drupal Patches Critical Installer Flaw That Could Give Unauthenticated Attackers Control of Sites</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/drupal-patches-critical-rce-flaw-warns-exploits-may-surface-quickly/" target="_blank" rel="noopener noreferrer">BleepingComputer — Drupal Patches Critical RCE Flaw, Warns Exploits May Surface Quickly</a></li>
+<li><a href="https://securityonline.info/drupal-remote-code-execution-cve-2026-132165/" target="_blank" rel="noopener noreferrer">SecurityOnline — Drupal Remote Code Execution CVE-2026-132165</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
