@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox — Ungraded, Any Task, In a Terminal</title>
 <meta name="description" content="Ungraded EX294 practice in a simulated control-node terminal: open any of the 16 tasks, work it at your own pace, and move between tasks freely.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-xuQtLAW+T+zF4k5vDjHI+ef8B0/1X8VUG20qUah6GG8='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-kFFAogMH/yDlZYTFRI2Ar+YMa3/CUM0seWRujAQs5pc='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -3115,34 +3115,53 @@ function renderAbout(){
   gel("stage").innerHTML = "<h1>EX294 Task Sandbox</h1>"
     + "<div class='spec'><p><b>What this is.</b> The same 16 tasks as the practice exam, in the same terminal, with no clock, no score and no grading. Pick any task from the list and work it. Move between tasks whenever you like, in any order, as often as you like.</p>"
     + "<p><b>The environment.</b> You are <code>student</code> on <code>control</code>, and the terminal opens in <code>/home/student</code>. Do your work in <code>/home/student/ansible</code>. The managed nodes are <code>servera</code>, <code>serverb</code>, <code>serverc</code> and <code>serverd</code> in <code>lab.example.com</code>, and files are served from <code>http://content.example.com/rh294/</code>. Task 9 has two versions; both are listed.</p>"
-    + "<p><b>Working one task on its own.</b> There is one terminal and one set of files for the whole sandbox, so a later task finds what an earlier one left. Most tasks need the inventory and <code>ansible.cfg</code> of task 1, and some need the collections, roles or vault of another task. Each task has three buttons:</p>"
-    + "<ul><li><b>Set up what this task needs</b> builds the files of the tasks it depends on, if they are not already there, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li></ul>"
+    + "<p><b>Working one task on its own.</b> There is one terminal and one set of files for the whole sandbox, so a later task finds what an earlier one left. Most tasks need the inventory and <code>ansible.cfg</code> of task 1, and some need the collections, roles or vault of another task. Each task has four buttons:</p>"
+    + "<ul><li><b>Set up what this task needs</b> builds the files of the tasks it depends on, if they are not already there, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li><li><b>Check my work</b> compares the task as it stands with its requirements and lists which are met and which are not. It gives no score and changes nothing.</li></ul>"
     + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on and puts the terminal in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
     + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
-    + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. It does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
+    + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. It tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
     + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p></div>"
     + "<div class='helprow'><button class='hbtn submit' id='nextbtn'>Go to task 1 ▸</button></div>";
   gel("nextbtn").addEventListener("click", () => goQuestion(0));
 }
 function renderTask(i){
   const q = QUESTIONS[i], key = taskKey(q), pre = PREREQ[q.id] || [], shown = !!store.shown[key];
+  const chk = state.check && state.check.key === key ? state.check.r : null;
   let h = "<div class='crumb'>TASK " + taskNo(q).toUpperCase() + " · NOT GRADED</div><h1>" + esc(q.title) + "</h1>";
   h += "<div class='spec'>" + q.spec + "</div>";
   h += "<div class='helprow'><button class='hbtn' id='prevbtn'>◂ Previous</button>" + (i < QUESTIONS.length - 1 ? "<button class='hbtn' id='nextbtn'>Next ▸</button>" : "") + "</div>";
-  h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
-  h += "<div class='keys'>" + (pre.length ? "This task builds on task" + (pre.length > 1 ? "s " : " ") + pre.map(id => taskNo(byId(id))).join(" and ") + ". " : "") + "Nothing here is graded.</div>";
+  h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn' id='chkbtn'>" + (chk ? "Check again" : "Check my work") + "</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
+  h += "<div class='keys'>" + (pre.length ? "This task builds on task" + (pre.length > 1 ? "s " : " ") + pre.map(id => taskNo(byId(id))).join(" and ") + ". " : "") + "Nothing here is scored. Check my work lists which requirements of this task are met.</div>";
+  if (chk) h += checkHtml(chk) + "<div class='keys'>This is the task as it stood when you pressed the button. Press Check again after you change something.</div>";
   if (shown) h += answerHtml(q);
   gel("stage").innerHTML = h;
   gel("prevbtn").addEventListener("click", () => goQuestion(i - 1));
   if (gel("nextbtn")) gel("nextbtn").addEventListener("click", () => goQuestion(i + 1));
   const editing = () => { if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return true; } return false; };
   if (gel("prepbtn")) gel("prepbtn").addEventListener("click", () => { if (editing()) return; prepare(q); persistNow(); renderAll(); termSync(true); });
-  armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; state.check = null; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  gel("chkbtn").addEventListener("click", () => checkWork(q));
   gel("ansbtn").addEventListener("click", () => { store.shown[key] = !shown; persistNow(); renderAll(); if (!shown) { const a = gel("stage").querySelector(".answerbox"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+}
+// Check my work: this task against its requirements, as it stands now. No score is kept.
+function checkWork(q){
+  if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return; }
+  const g = gradeQuestion(q, store.env);
+  state.check = { key: taskKey(q), r: { res: g.res, notes: g.notes, got: g.got, of: g.of } };
+  renderAll();
+  const a = gel("stage").querySelector(".feedback"); if (a) a.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  termSync(true);
+}
+function checkHtml(r){
+  let h = "<div class='feedback show " + (r.got === r.of ? "good" : "bad") + "'><b>CHECK — " + r.got + " of " + r.of + " requirements met</b>";
+  h += "<ul class='reslist'>" + r.res.map(x => "<li class='" + (x.ok ? "ok" : "no") + "'><span>" + (x.ok ? "✔" : "✘") + "</span> " + esc(x.msg) + "</li>").join("") + "</ul>";
+  if (r.notes && r.notes.length) h += r.notes.map(n => "<div class='gnote'>" + esc(n) + "</div>").join("");
+  return h + "</div>";
 }
 function goQuestion(i){
   if (i < -1 || i >= QUESTIONS.length) return;
   saveTexts();
+  if (i !== state.cur) state.check = null;
   state.cur = i; store.cur = i; persist();
   if (store.jump && i >= 0) jumpIn(QUESTIONS[i]);
   renderAll();
