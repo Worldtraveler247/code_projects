@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox — Ungraded, Any Task, In a Terminal</title>
 <meta name="description" content="Ungraded EX294 practice in a simulated control-node terminal: open any of the 16 tasks, work it at your own pace, and move between tasks freely.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-kRxD0FqndpfHN5sFmLwkhfNU64321d65UcD0n8/t+jM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-xuQtLAW+T+zF4k5vDjHI+ef8B0/1X8VUG20qUah6GG8='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -57,6 +57,7 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   .tbbtn:hover{background:#2c2c2c}
   #endbtn,#newbtn{border-color:#a8473d;color:#ffb4a8}
   .tbbtn.armed{background:#8f2a20;color:#fff;border-color:#8f2a20}
+  .tbbtn.on{background:#1c71d8;color:#fff;border-color:#1c71d8}
 
   /* the desktop and its windows */
   #desk{flex:1;min-height:0;display:flex;gap:12px;padding:12px}
@@ -201,10 +202,12 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   <div class="tb-clock"><b id="clock"></b></div>
   <div class="tb-side right">
     <span class="tb-stat">Not graded</span>
+    <button class="tbbtn" id="jumpbtn" title="Jump in: when this is on, opening a task builds everything it depends on and puts the terminal where the task is worked">Jump in: off</button>
     <button class="tbbtn" id="themebtn" title="Switch between the light and the dark theme">☾ Dark</button>
     <button class="tbbtn" id="resetall">Reset sandbox</button>
-    <a class="tbbtn" href="../rhce-task-sandbox-exam-2/index.html">Sandbox Exam 2</a>
-    <a class="tbbtn" href="../rhce-task-sandbox-exam-3/index.html">Sandbox Exam 3</a>
+    <a class="tbbtn" href="../rhce-task-sandbox-exam-1/index.html">Exam 1</a>
+    <a class="tbbtn" href="../rhce-task-sandbox-exam-2/index.html">Exam 2</a>
+    <a class="tbbtn" href="../rhce-task-sandbox-exam-3/index.html">Exam 3</a>
     <a class="tbbtn" href="../rhce-practice-exam/index.html">Practice Exam</a>
     <a class="tbbtn" href="../rhce-syntax-trainer/index.html">Syntax Trainer</a>
   </div>
@@ -3061,10 +3064,24 @@ function applySteps(q){
   env.hist = hist; env.cwd = cwd;
 }
 function isDone(q){ const g = gradeQuestion(q, store.env); return g.got === g.of; }
-function prepare(q){
+// Build the tasks this one depends on, where they are not already in place. Returns what was built.
+function buildNeeds(q){
   const made = [];
   (PREREQ[q.id] || []).forEach(id => { const p = byId(id); if (isDone(p)) return; resetTask(p); applySteps(p); made.push("task " + taskNo(p) + " (" + p.title + ")"); });
+  return made;
+}
+function prepare(q){
+  const made = buildNeeds(q);
   termPrint(made.length ? "sandbox: set up " + made.join(", ") + "." : "sandbox: nothing to set up; what this task depends on is already in place.");
+}
+// Jump in: with the switch on, opening a task builds what it depends on and puts the terminal in the project directory.
+function jumpIn(q){
+  if (store.draft) return;
+  const made = buildNeeds(q), env = store.env, notes = [];
+  if (made.length) notes.push("set up " + made.join(", "));
+  if (q.id !== "Q1" && fsIsDir(env, PROJ) && env.cwd !== PROJ && env.cwd.indexOf(PROJ + "/") !== 0) { env.prev = env.cwd; env.cwd = PROJ; notes.push("moved to " + PROJ); }
+  if (notes.length) termPrint("sandbox: jump in to task " + taskNo(q) + ": " + notes.join("; ") + ".");
+  persistNow();
 }
 function answerHtml(q){
   let h = "<div class='answerbox show model'><div class='ansnote'>Answer: the commands and files of one correct solution, in order, " + (q.id === "Q1" ? "starting in /home/student" : "run from /home/student/ansible") + ". Other correct solutions exist.</div>";
@@ -3103,6 +3120,7 @@ function renderAbout(){
     + "<p><b>The environment.</b> You are <code>student</code> on <code>control</code>, and the terminal opens in <code>/home/student</code>. Do your work in <code>/home/student/ansible</code>. The managed nodes are <code>servera</code>, <code>serverb</code>, <code>serverc</code> and <code>serverd</code> in <code>lab.example.com</code>, and files are served from <code>http://content.example.com/rh294/</code>. Task 9 has two versions; both are listed.</p>"
     + "<p><b>Working one task on its own.</b> There is one terminal and one set of files for the whole sandbox, so a later task finds what an earlier one left. Most tasks need the inventory and <code>ansible.cfg</code> of task 1, and some need the collections, roles or vault of another task. Each task has three buttons:</p>"
     + "<ul><li><b>Set up what this task needs</b> builds the files of the tasks it depends on, if they are not already there, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li></ul>"
+    + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on and puts the terminal in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
     + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
     + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. It does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
     + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p></div>"
@@ -3129,6 +3147,7 @@ function goQuestion(i){
   if (i < -1 || i >= QUESTIONS.length) return;
   saveTexts();
   state.cur = i; store.cur = i; persist();
+  if (store.jump && i >= 0) jumpIn(QUESTIONS[i]);
   renderAll();
   gel("stage").scrollTop = 0;
   if (store.draft) focusEditor(); else termSync(true);
@@ -3143,7 +3162,10 @@ function renderAll(){
 function setTheme(t){ document.documentElement.dataset.theme = t; gel("themebtn").textContent = t === "dark" ? "☀ Light" : "☾ Dark"; try { localStorage.setItem("rhce-exam-theme", t); } catch (e) {} }
 gel("themebtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { store = freshStore(); editDone = null; paneKey = null; bootShell(); termPrint("Last login: " + new Date().toDateString() + " from 172.25.250.254"); persistNow(); renderAll(); termSync(true); });
+armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { const j = !!store.jump; store = freshStore(); store.jump = j; editDone = null; paneKey = null; bootShell(); termPrint("Last login: " + new Date().toDateString() + " from 172.25.250.254"); persistNow(); renderAll(); termSync(true); });
+function setJump(on){ store.jump = !!on; const b = gel("jumpbtn"); b.textContent = "Jump in: " + (store.jump ? "on" : "off"); b.classList.toggle("on", store.jump); }
+gel("jumpbtn").addEventListener("click", () => { setJump(!store.jump); if (store.jump && state.cur >= 0) jumpIn(QUESTIONS[state.cur]); persistNow(); renderAll(); if (store.draft) focusEditor(); else termSync(true); });
+setJump(!!store.jump);
 function tick(){ const d = new Date(); gel("clock").textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + "  " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
 tick(); setInterval(tick, 10000);
 document.addEventListener("keydown", e => {

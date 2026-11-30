@@ -52,6 +52,7 @@ check("the page declares a policy that blocks everything by default", /default-s
 scripts.forEach((sc, i) => check("script " + (i + 1) + " of " + scripts.length + " is allowed by its hash", csp.indexOf("'sha256-" + crypto.createHash("sha256").update(sc).digest("base64") + "'") >= 0, "a script changed after the policy was written"));
 try { new Function(blocks[1]); check("the main script parses", true); } catch (e) { check("the main script parses", false, e.message); }
 check("the sandbox never grades in its interface code", !/gradeInto|submitCurrent|finishExam|EXAM_MS/.test(ui));
+check("the Jump in switch is in the top bar and is wired to the task list", /<button class="tbbtn" id="jumpbtn"/.test(page) && /function jumpIn\(q\)/.test(ui) && /if \(store\.jump && i >= 0\) jumpIn\(QUESTIONS\[i\]\);/.test(ui));
 check("there are 16 tasks, numbered 1 to 16", X.EXAM.length === 16 && X.EXAM.every((q, i) => q.id === "Q" + (i + 1)));
 
 console.log("== model answers, replayed in order through the shell, must leave every task in place ==");

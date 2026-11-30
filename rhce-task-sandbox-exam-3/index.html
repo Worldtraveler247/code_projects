@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 3 — Ungraded, Any Task, In a Terminal</title>
 <meta name="description" content="Ungraded EX294 practice on the 16 tasks of practice exam 3, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-vOfTVso7DWRM42TyRtNo05mp/2xKJyEEAYGVuMXJfMo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-4baELbkLiECChJ14n4QRa2W9ShqZMpVz3J7NawXVuJE='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -57,6 +57,7 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   .tbbtn:hover{background:#2c2c2c}
   #endbtn,#newbtn{border-color:#a8473d;color:#ffb4a8}
   .tbbtn.armed{background:#8f2a20;color:#fff;border-color:#8f2a20}
+  .tbbtn.on{background:#1c71d8;color:#fff;border-color:#1c71d8}
 
   /* the desktop and its windows */
   #desk{flex:1;min-height:0;display:flex;gap:12px;padding:12px}
@@ -201,10 +202,12 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   <div class="tb-clock"><b id="clock"></b></div>
   <div class="tb-side right">
     <span class="tb-stat">Not graded</span>
+    <button class="tbbtn" id="jumpbtn" title="Jump in: when this is on, opening a task builds everything it depends on and puts the terminal where the task is worked">Jump in: off</button>
     <button class="tbbtn" id="themebtn" title="Switch between the light and the dark theme">☾ Dark</button>
     <button class="tbbtn" id="resetall">Reset sandbox</button>
     <a class="tbbtn" href="../rhce-task-sandbox/index.html">Task Sandbox</a>
-    <a class="tbbtn" href="../rhce-task-sandbox-exam-2/index.html">Sandbox Exam 2</a>
+    <a class="tbbtn" href="../rhce-task-sandbox-exam-1/index.html">Exam 1</a>
+    <a class="tbbtn" href="../rhce-task-sandbox-exam-2/index.html">Exam 2</a>
     <a class="tbbtn" href="../rhce-practice-exam/index.html">Practice Exam</a>
     <a class="tbbtn" href="../rhce-syntax-trainer/index.html">Syntax Trainer</a>
   </div>
@@ -3439,6 +3442,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of RHCE Cert-Prep Pract
   + "<p><b>Two accounts.</b> <code>su - sysadmin</code> switches from root to sysadmin, and <code>exit</code> returns. The prompt ends in <code>#</code> for root and <code>$</code> for sysadmin. Root reaches a managed node with the node's root password: <code>ssh root@initials-ansible1 \"COMMAND\"</code> asks for it and accepts any password you would remember. On a managed node the sandbox runs <code>useradd</code>, <code>echo PASSWORD | passwd --stdin NAME</code>, <code>echo LINE &gt; /etc/sudoers.d/FILE</code> and a few checks such as <code>sudo -n true</code>, joined with <code>&amp;&amp;</code> if you like. An interactive shell on a managed node is not simulated.</p>"
   + "<p><b>Working one task on its own.</b> There is one terminal, one set of files and one set of managed nodes for the whole sandbox, so a later task finds what an earlier one left. Each task has three buttons:</p>"
   + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li></ul>"
+  + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on (the accounts, the keys, the installed packages, the files and the state of the managed nodes) and makes the terminal the exam account in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>chmod</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code>, <code>dnf install</code>, <code>sudo</code>, <code>useradd</code>, <code>passwd</code>, <code>su</code>, <code>ssh-keygen</code>, <code>ssh-copy-id</code>, <code>ssh</code>, shell scripts (<code>./script.sh</code> or <code>bash script.sh</code>) and the <code>ansible</code> commands, ad hoc commands included. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package that cannot be installed because task 2 has not defined the repositories, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. It does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>What is assumed.</b> The exam paper does not give these, so the sandbox chooses them: that Ansible and the <code>sysadmin</code> account on the managed nodes are yours to set up, the contents of the files on the exam server (<code>roles.yml</code>, <code>haproxy.cfg.j2</code>, <code>hello.php.j2</code>, <code>main.yml</code>, <code>hosts.j2</code>, <code>user_list.yml</code>, <code>hwreport.empty</code>, <code>sal.yml</code>) and of the two Galaxy roles, the size of the <code>yellowtail</code> volume group on each node (large on two, too small for 1500 MiB on one, missing on one), and the disks of the nodes (<code>sda</code> and <code>sdb</code>, so <code>vda</code> and <code>vdb</code> report NONE). The managed nodes use the addresses the paper shows, <code>172.25.250.10</code> to <code>172.25.250.13</code>, in the domain <code>lab.yellowtail.tech</code>; task 13 of the paper prints <code>lab.example.com</code> instead. Check your work against the real lab before you rely on it.</p>"
@@ -3623,11 +3627,25 @@ function applySteps(q){
   else { env.user = "root"; env.cwd = "/root"; env.su = []; }
 }
 function isDone(q){ const g = gradeQuestion(q, store.env); return g.got === g.of; }
-function prepare(q){
+// Build the tasks this one depends on, where they are not already in place. Returns what was built.
+function buildNeeds(q){
   const made = [];
   (PREREQ[q.id] || []).forEach(id => { const p = byId(id); if (isDone(p)) return; resetTask(p); applySteps(p); made.push("task " + taskNo(p) + " (" + p.title + ")"); });
+  return made;
+}
+function prepare(q){
+  const made = buildNeeds(q);
   termPrint(made.length ? "sandbox: set up " + made.join(", ") + "." : "sandbox: nothing to set up; what this task depends on is already in place.");
   if (q.start !== "root" && store.env.user !== USER) termPrint("sandbox: this task is worked as " + USER + " in " + PROJ + ". From here: su - " + USER + " , then cd " + baseName(PROJ));
+}
+// Jump in: with the switch on, opening a task builds what it depends on and makes the terminal the exam account in the project directory.
+function jumpIn(q){
+  if (store.draft) return;
+  const made = buildNeeds(q), env = store.env, notes = [];
+  if (made.length) notes.push("set up " + made.join(", "));
+  if (q.start !== "root" && env.users[USER] && fsIsDir(env, PROJ) && (env.user !== USER || (env.cwd !== PROJ && env.cwd.indexOf(PROJ + "/") !== 0))) { env.user = USER; env.prev = env.cwd; env.cwd = PROJ; env.su = [{ user: "root", cwd: "/root" }]; notes.push("you are " + USER + " in " + PROJ); }
+  if (notes.length) termPrint("sandbox: jump in to task " + taskNo(q) + ": " + notes.join("; ") + ".");
+  persistNow();
 }
 function suTarget(cmd){ return String(cmd).split(/\s+/).slice(1).filter(t => t[0] !== "-")[0] || "root"; }
 function answerHtml(q){
@@ -3690,6 +3708,7 @@ function goQuestion(i){
   if (i < -1 || i >= QUESTIONS.length) return;
   saveTexts();
   state.cur = i; store.cur = i; persist();
+  if (store.jump && i >= 0) jumpIn(QUESTIONS[i]);
   renderAll();
   gel("stage").scrollTop = 0;
   if (store.draft) focusEditor(); else termSync(true);
@@ -3704,7 +3723,10 @@ function renderAll(){
 function setTheme(t){ document.documentElement.dataset.theme = t; gel("themebtn").textContent = t === "dark" ? "☀ Light" : "☾ Dark"; try { localStorage.setItem("rhce-exam-theme", t); } catch (e) {} }
 gel("themebtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { store = freshStore(); editDone = null; paneKey = null; bootShell(); termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM); persistNow(); renderAll(); termSync(true); });
+armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { const j = !!store.jump; store = freshStore(); store.jump = j; editDone = null; paneKey = null; bootShell(); termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM); persistNow(); renderAll(); termSync(true); });
+function setJump(on){ store.jump = !!on; const b = gel("jumpbtn"); b.textContent = "Jump in: " + (store.jump ? "on" : "off"); b.classList.toggle("on", store.jump); }
+gel("jumpbtn").addEventListener("click", () => { setJump(!store.jump); if (store.jump && state.cur >= 0) jumpIn(QUESTIONS[state.cur]); persistNow(); renderAll(); if (store.draft) focusEditor(); else termSync(true); });
+setJump(!!store.jump);
 function tick(){ const d = new Date(); gel("clock").textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + "  " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
 tick(); setInterval(tick, 10000);
 document.addEventListener("keydown", e => {

@@ -14,6 +14,7 @@ check("the YAML parser is the exam's", L[0] === E[0]);
 const cut = (s, mark) => s.slice(0, s.indexOf(mark));
 check("the engine and editor code are the exam's, byte for byte", cut(L[1], "// ===LAB UI===") === cut(E[1], "// ===EXAM UI==="), "rebuild the sandbox from the exam page");
 check("the sandbox never grades in its interface code", !/gradeInto|submitCurrent|finishExam|EXAM_MS/.test(L[1].slice(L[1].indexOf("// ===LAB UI==="))));
+check("the Jump in switch is in the top bar and is wired to the task list", /<button class="tbbtn" id="jumpbtn"/.test(lab) && /function jumpIn\(q\)/.test(L[1]) && /if \(store\.jump && i >= 0\) jumpIn\(QUESTIONS\[i\]\);/.test(L[1]));
 const csp = (lab.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
 const scripts = [...lab.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 check("the page declares a policy that blocks everything by default", /default-src 'none'/.test(csp) && !/script-src[^;]*unsafe/.test(csp), csp);
