@@ -39,6 +39,7 @@ A portfolio of small, self-contained web apps built by **Eddie Camacho** — Lin
 | [RHCE Syntax Trainer](rhce-syntax-trainer/) | Type-the-answer trainer for the EX294 exam — 39 chained tasks, vim-faithful editor |
 | [RHCE Practice Exam](rhce-practice-exam/) | Timed EX294 practice exam in a simulated control-node terminal — 16 tasks, 240 minutes, no hints; graded once per question on the files on disk and what was run |
 | [EX294 Task Sandbox](rhce-task-sandbox/) | Ungraded EX294 workbench in a simulated terminal — open any of the 16 tasks, no clock, no score, free movement between tasks, answers on request |
+| [EX294 Task Sandbox Exam 2](rhce-task-sandbox-exam-2/) | Ungraded workbench for the 16 tasks of practice exam 2 — a bare control node, two accounts, ad hoc bootstrap with SSH keys and sudo, custom and Galaxy roles, a RHEL system role; the page remembers what each run did to the managed nodes |
 | [Ansible Module Drill](ansible-module-drill/) | Rapid-fire drills on Ansible module syntax |
 | [Ansible Command Recall](ansible-command-recall/) | Flashcard-style recall for ad hoc commands |
 | [LOGHUNT](loghunt/) | Incident-response game: hunt an intrusion through RHEL logs |

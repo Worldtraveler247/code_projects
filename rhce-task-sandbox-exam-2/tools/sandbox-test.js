@@ -1,0 +1,137 @@
+// Checks for this sandbox. Run: node rhce-task-sandbox-exam-2/tools/sandbox-test.js
+// It loads the script blocks straight out of the published page, so it tests what ships:
+// the model answer of every task is replayed through the simulated shell and must leave
+// the task in place; each task must also stand on the tasks its "Set up" button builds;
+// known mistakes must produce the error the real tool would print; and the page's
+// Content Security Policy must match the scripts that ship.
+const fs = require("fs"), vm = require("vm"), crypto = require("crypto");
+const page = fs.readFileSync(__dirname + "/../index.html", "utf8");
+const blocks = [...page.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map(m => m[1]);
+const engine = blocks[1].slice(0, blocks[1].indexOf("// ===ENGINE-END===\n"));
+const ui = blocks[1].slice(blocks[1].indexOf("// ===LAB UI==="));
+const prereqSrc = (ui.match(/const PREREQ = ({[^;]*});/) || [])[1];
+const ctx = { console }; ctx.globalThis = ctx; ctx.self = ctx; ctx.window = ctx; vm.createContext(ctx);
+vm.runInContext(blocks[0] + "\n" + engine + "\n;globalThis.__x={EXAM,gradeQuestion,newEnv,makeShell,P,PROJ,HOME,USER,HOSTS,nodeOf,PREREQ:" + prereqSrc + "};", ctx);
+const X = ctx.__x;
+let fail = 0, count = 0;
+function check(label, cond, detail){ count++; if (!cond) fail++; console.log((cond ? "PASS " : "FAIL ") + label); if (!cond && detail) console.log("     " + String(detail).split("\n").join("\n     ")); }
+function says(label, text, re){ check(label, re.test(text), "output was:\n" + text); }
+
+function session(){
+  const env = X.newEnv(), lines = [], editQ = [];
+  const sh = X.makeShell(env, { out: s => lines.push(s), clear: () => {}, edit: (req, done) => { const t = editQ.shift(); if (t !== undefined && t !== null && !req.ro) sh.save(req, t); done(); } });
+  const s = { env, sh, lines, mark: 0 };
+  s.cmd = (line, input) => {
+    s.mark = lines.length; sh.feed(line);
+    (input || []).forEach(i => { if (!sh.pending) throw new Error("no prompt for input after: " + line); sh.feed(i); });
+    if (sh.pending) throw new Error("dangling prompt after: " + line + " -> " + sh.pending.text);
+    return lines.slice(s.mark).join("\n");
+  };
+  s.write = (rel, text) => { editQ.push(text); return s.cmd("vim " + rel); };
+  s.run = step => step.vim !== undefined ? s.write(step.vim, step.text) : (step.text !== undefined && editQ.push(step.text), s.cmd(step.sh, step.input));
+  // A task starts as root in /root when it says so, otherwise as the exam account in the project directory.
+  s.task = (q, mut) => {
+    if (q.start === "root") { env.user = "root"; env.cwd = "/root"; env.su = []; }
+    else { env.user = X.USER; env.cwd = X.PROJ; env.su = [{ user: "root", cwd: "/root" }]; }
+    let steps = q.steps.map(x => Object.assign({}, x)); if (mut) steps = mut(steps) || steps;
+    return steps.map(s.run).join("\n");
+  };
+  s.as = () => { env.user = X.USER; env.cwd = X.PROJ; env.su = [{ user: "root", cwd: "/root" }]; };
+  return s;
+}
+const Q = id => X.EXAM.find(q => q.id === id);
+const grade = (s, id) => X.gradeQuestion(Q(id), s.env);
+function full(label, s, id){ const g = grade(s, id); check(label + " -> " + g.got + "/" + g.of, g.got === g.of, g.res.filter(r => !r.ok).map(r => "x " + r.msg).concat(g.notes).join("\n")); }
+const edit = (file, fn) => steps => steps.map(st => st.vim === file ? Object.assign({}, st, { text: fn(st.text) }) : st);
+const upTo = (ids, muts) => { const s = session(); ids.forEach(id => s.task(Q(id), muts && muts[id])); return s; };
+
+console.log("== the page ==");
+const csp = (page.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+const scripts = [...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+check("the page declares a policy that blocks everything by default", /default-src 'none'/.test(csp) && !/script-src[^;]*unsafe/.test(csp), csp);
+scripts.forEach((sc, i) => check("script " + (i + 1) + " of " + scripts.length + " is allowed by its hash", csp.indexOf("'sha256-" + crypto.createHash("sha256").update(sc).digest("base64") + "'") >= 0, "a script changed after the policy was written"));
+try { new Function(blocks[1]); check("the main script parses", true); } catch (e) { check("the main script parses", false, e.message); }
+check("the sandbox never grades in its interface code", !/gradeInto|submitCurrent|finishExam|EXAM_MS/.test(ui));
+check("there are 16 tasks, numbered 1 to 16", X.EXAM.length === 16 && X.EXAM.every((q, i) => q.id === "Q" + (i + 1)));
+
+console.log("== model answers, replayed in order through the shell, must leave every task in place ==");
+{ const s = session(); X.EXAM.forEach(q => { const o = s.task(q); full(q.id + " " + q.title, s, q.id); if (/fatal:|FAILED|UNREACHABLE|ERROR!|command not found/.test(o)) check(q.id + " runs without an error line", false, o); }); }
+
+console.log("== an untouched system must have no task in place ==");
+X.EXAM.forEach(q => { const g = X.gradeQuestion(q, X.newEnv()); check(q.id + " empty -> " + g.got + "/" + g.of, g.got < g.of); });
+
+console.log("== each task must stand on exactly the tasks its Set up button builds ==");
+X.EXAM.forEach(q => { const s = upTo((X.PREREQ[q.id] || []).concat([q.id])); full(q.id + " after " + ((X.PREREQ[q.id] || []).join(", ") || "nothing"), s, q.id); });
+
+console.log("== the terminal must say what the real tools say ==");
+let s, o;
+s = session();
+says("ansible before the package is installed", s.cmd("ansible --version"), /bash: ansible: command not found/);
+says("su to a user that does not exist", s.cmd("su - automation"), /user automation does not exist/);
+s.cmd("useradd automation"); s.cmd("echo devops | passwd --stdin automation");
+check("echo PASSWORD | passwd --stdin sets the password", s.env.users.automation.pw === "devops");
+s.cmd("su - automation");
+says("the prompt shows the account and its home", s.sh.promptText(), /^\[automation@initials-ansible ~\]\$ $/);
+says("dnf as a regular user", s.cmd("dnf install -y ansible"), /superuser privileges/);
+says("sudo for a user outside the wheel group", s.cmd("sudo dnf install -y ansible"), /is not in the sudoers file/);
+says("exit returns to root", s.cmd("exit") + s.sh.promptText(), /logout\[root@initials-ansible ~\]# $/);
+
+s = upTo(["Q1"]); s.as();
+says("automation before task 2: the login is refused", s.cmd("ansible all -m ping"), /UNREACHABLE![\s\S]*Permission denied \(publickey/);
+s.cmd("echo ansible1 > /tmp/short");
+says("a short host name does not resolve", s.cmd("ansible all -i /tmp/short -m ping"), /Could not resolve hostname ansible1/);
+s.cmd("ssh-keygen", ["", "", ""]);
+check("ssh-keygen writes the key pair", !!s.env.fs[X.HOME + "/.ssh/id_rsa"] && /^ssh-rsa /.test(s.env.fs[X.HOME + "/.ssh/id_rsa.pub"].x));
+s.cmd("exit"); s.cmd("cd /home/automation/plays");
+says("root without a password prompt is refused", s.cmd("ansible all -u root -m ping"), /UNREACHABLE![\s\S]*root@ansible1\.lab\.yellowtail\.tech: Permission denied/);
+says("root with -k reaches every node", s.cmd("ansible all -u root -k -m ping", ["pw"]), /ansible4\.lab\.yellowtail\.tech \| SUCCESS[\s\S]*pong/);
+s.write("adhoc", Q("Q2").steps.find(x => x.vim === "adhoc").text);
+says("a script that is not executable", s.cmd("./adhoc"), /bash: \.\/adhoc: Permission denied/);
+o = s.cmd("bash adhoc", ["pw", "pw", "pw"]);
+says("bash adhoc runs the three commands", o, /CHANGED[\s\S]*CHANGED[\s\S]*CHANGED/); check("   and nothing fails", !/FAILED|UNREACHABLE/.test(o), o);
+s.cmd("su - automation"); s.cmd("cd plays");
+says("automation now logs in with its key", s.cmd("ansible all -m ping"), /ansible1\.lab\.yellowtail\.tech \| SUCCESS/);
+says("   and can become root", s.cmd("ansible all -b -a whoami"), /rc=0 >>\nroot/);
+says("ssh with a command", s.cmd("ssh ansible2.lab.yellowtail.tech sudo whoami"), /^root$/);
+full("task 2 done with bash adhoc", s, "Q2");
+
+s = upTo(["Q1"]); s.as(); s.cmd("ssh-keygen -N '' -f /home/automation/.ssh/id_rsa -q"); s.cmd("exit"); s.cmd("cd /home/automation/plays");
+s.cmd("ansible all -u root -k -m user -a 'name=automation'", ["pw"]);
+s.cmd("ansible all -u root -k -m authorized_key -a \"user=automation key='{{ lookup('file', '/home/automation/.ssh/id_rsa.pub') }}'\"", ["pw"]);
+s.cmd("su - automation"); s.cmd("cd plays");
+says("become before the sudo rule exists", s.cmd("ansible all -b -m ping"), /Missing sudo password/);
+s.write("t.yml", "---\n- name: T\n  hosts: all\n  become: true\n  tasks:\n    - name: P\n      ansible.builtin.ping:\n");
+says("   and a playbook stops at Gathering Facts", s.cmd("ansible-playbook t.yml"), /Gathering Facts[\s\S]*Missing sudo password[\s\S]*failed=1/);
+says("authorized_key for a user that does not exist", (s.cmd("exit"), s.cmd("cd /home/automation/plays"), s.cmd("ansible all -u root -k -m authorized_key -a \"user=nobodyhere key='ssh-rsa AAAA x'\"", ["pw"])), /Failed to lookup user nobodyhere/);
+says("lineinfile on a sudoers.d file that is not there, without create", s.cmd("ansible all -u root -k -m lineinfile -a \"path=/etc/sudoers.d/automation line='automation ALL=(ALL) NOPASSWD: ALL'\"", ["pw"]), /does not exist !/);
+s.cmd("ansible all -u root -k -m lineinfile -a \"path=/etc/sudoers.d/automation line='automation ALL=(ALL) NOPASSWD: ALL' create=yes\"", ["pw"]);
+check("   with create=yes the rule is in place", X.HOSTS.every(h => X.nodeOf(s.env, h).sudo.automation));
+
+s = upTo(["Q1", "Q2"]);
+o = s.task(Q("Q3"), edit("motd.yml", t => t.replace("  become: true\n", "")));
+says("task 3 without privilege escalation", o, /Permission denied: b'\/etc\/motd'[\s\S]*failed=1/);
+says("   passes with -b on the command line", s.cmd("ansible-playbook motd.yml -b"), /failed=0/);
+o = s.task(Q("Q14"));
+says("task 14 before the mount of task 9", o, /Destination directory \/mnt\/mysql_backups does not exist/);
+o = s.task(Q("Q9"));
+says("task 9 before the repository of task 8", o, /No package mysql-community-server available/);
+s.task(Q("Q8")); o = s.task(Q("Q9"));
+says("task 9 after task 8 runs clean on ansible4", o, /ansible4\.lab\.yellowtail\.tech\s+: ok=\d+\s+changed=\d+\s+unreachable=0\s+failed=0/);
+o = s.task(Q("Q9"), edit("roles/sample-mysql/tasks/main.yml", t => t.replace("device: /dev/sdb\n", "device: /dev/sdc\n")));
+says("task 9 on a disk that is not there", o, /Could not stat device \/dev\/sdc/);
+o = s.task(Q("Q13"));
+says("task 13: the message appears on the small node only", o, /TASK \[Report[^\n]*\n(?:[^\n]*\n)*?ok: \[ansible1\.lab\.yellowtail\.tech\] => {\n    "msg": "Server memory less than 2048MB"\n}\nskipping: \[ansible2/);
+says("   and swappiness is skipped there", o, /TASK \[Set vm\.swappiness[^\n]*\nskipping: \[ansible1\.lab\.yellowtail\.tech\]\nchanged: \[ansible2/);
+s.task(Q("Q5")); o = s.task(Q("Q6"));
+check("task 6: alice and vincent on the web servers, sandy and patrick on the database host", ["ansible2", "ansible3"].every(h => { const u = X.nodeOf(s.env, h).users; return u.alice && u.vincent && !u.sandy && !u.patrick; }) && (() => { const u = X.nodeOf(s.env, "ansible4").users; return u.sandy && u.patrick && !u.alice; })(), o);
+check("   each has the key from task 2 and the wheel group", (X.nodeOf(s.env, "ansible2").keys.alice || []).length === 1 && X.nodeOf(s.env, "ansible4").users.sandy.groups.indexOf("wheel") >= 0);
+says("   without the vault password file the run stops", s.cmd("ansible-playbook users.yml"), /Attempting to decrypt but no vault secrets found/);
+o = s.task(Q("Q11"));
+says("task 11: the galaxy role runs, and its Debian task is skipped", o, /downloading role 'haproxy', owned by geerlingguy[\s\S]*TASK \[geerlingguy\.haproxy : Ensure HAProxy is enabled[^\n]*\nskipping: \[ansible1[\s\S]*RUNNING HANDLER \[geerlingguy\.haproxy : restart haproxy\]/);
+s.as();
+says("task 12 before the system roles are installed", (s.write("selinux.yml", Q("Q12").steps.find(x => x.vim === "selinux.yml").text), s.cmd("ansible-playbook selinux.yml")), /the role 'rhel-system-roles\.selinux' was not found/);
+says("ansible-doc knows the cron module", s.cmd("ansible-doc cron"), /special_time/);
+says("a web request to a managed node is marked as not simulated", s.cmd("curl http://ansible1.lab.yellowtail.tech/"), /^sim: /);
+
+console.log(fail ? "\n" + fail + " of " + count + " CHECKS FAILED" : "\nALL " + count + " CHECKS PASSED");
+process.exit(fail ? 1 : 0);
