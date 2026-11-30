@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 3 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 3, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-LOhBe26t3ruEKOu4z7HZS0Et+Tl4nr/NtP2B1QU3VA0='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-Lk7Y90Mmy4mqOcSI+PBnBQCLLeDWhhoLKt2piBWiTUc='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -874,7 +874,7 @@ function allHostsPlay(c, pb){ return sameSet(uniq([].concat.apply([], plays(D(c,
 // The tasks of RHCE Cert-Prep Practice Exam 3, word for word.
 // files: what a task is made of (Reset this task removes them).
 // checks: whether the task is in place, used only to decide if a task that another one
-//         depends on still has to be built. Nothing here is shown as a grade.
+//         depends on still has to be built, by Check my work, and by graded mode.
 // steps: one correct way to do it, replayed through the shell by the regression test.
 const H1 = HOSTS[0], H2 = HOSTS[1], H3 = HOSTS[2], H4 = HOSTS[3];
 const DEV = [H1], TEST = [H2], PROD = [H2, H3], PROXY = [H4], WEB = [H2, H3];
@@ -3443,11 +3443,11 @@ const EXTRA = { Q4: ["collections/ansible_collections"], Q5: ["roles/balancer", 
 const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of RHCE Cert-Prep Practice Exam 3, in a simulated terminal, with no clock, no score and no grading. Pick any task from the list and work it. Move between tasks whenever you like, in any order, as often as you like.</p>"
   + "<p><b>The environment.</b> The terminal opens as <code>root</code> on the control node <code>initials-ansible</code>, as on a freshly deployed machine: Ansible is not installed, and the <code>sysadmin</code> user exists nowhere until task 1 creates it. From task 2 on you work as <code>sysadmin</code> in <code>/home/sysadmin/ansible</code>. The managed nodes are <code>initials-ansible1</code> to <code>initials-ansible4</code>, already listed in <code>/etc/hosts</code>, and the exam server is <code>http://10.1.10.121/</code>. The exam paper writes <code>initials</code> where your own initials go; the sandbox uses the word as it stands. The machine setup at the top of the paper (deploying the VMs, static networking, host names, <code>/etc/hosts</code>) is taken as done.</p>"
   + "<p><b>Two accounts.</b> <code>su - sysadmin</code> switches from root to sysadmin, and <code>exit</code> returns. The prompt ends in <code>#</code> for root and <code>$</code> for sysadmin. Root reaches a managed node with the node's root password: <code>ssh root@initials-ansible1 \"COMMAND\"</code> asks for it and accepts any password you would remember. On a managed node the sandbox runs <code>useradd</code>, <code>echo PASSWORD | passwd --stdin NAME</code>, <code>echo LINE &gt; /etc/sudoers.d/FILE</code> and a few checks such as <code>sudo -n true</code>, joined with <code>&amp;&amp;</code> if you like. An interactive shell on a managed node is not simulated.</p>"
-  + "<p><b>Working one task on its own.</b> There is one terminal, one set of files and one set of managed nodes for the whole sandbox, so a later task finds what an earlier one left. Each task has three buttons:</p>"
-  + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li></ul>"
+  + "<p><b>Working one task on its own.</b> There is one terminal, one set of files and one set of managed nodes for the whole sandbox, so a later task finds what an earlier one left. Each task has four buttons:</p>"
+  + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li><li><b>Check my work</b> compares the task as it stands with its requirements and lists which are met and which are not. It gives no score and changes nothing.</li></ul>"
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on (the accounts, the keys, the installed packages, the files and the state of the managed nodes) and makes the terminal the exam account in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>chmod</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code>, <code>dnf install</code>, <code>sudo</code>, <code>useradd</code>, <code>passwd</code>, <code>su</code>, <code>ssh-keygen</code>, <code>ssh-copy-id</code>, <code>ssh</code>, shell scripts (<code>./script.sh</code> or <code>bash script.sh</code>) and the <code>ansible</code> commands, ad hoc commands included. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
-  + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package that cannot be installed because task 2 has not defined the repositories, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. In sandbox mode it does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
+  + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package that cannot be installed because task 2 has not defined the repositories, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>What is assumed.</b> The exam paper does not give these, so the sandbox chooses them: that Ansible and the <code>sysadmin</code> account on the managed nodes are yours to set up, the contents of the files on the exam server (<code>roles.yml</code>, <code>haproxy.cfg.j2</code>, <code>hello.php.j2</code>, <code>main.yml</code>, <code>hosts.j2</code>, <code>user_list.yml</code>, <code>hwreport.empty</code>, <code>sal.yml</code>) and of the two Galaxy roles, the size of the <code>yellowtail</code> volume group on each node (large on two, too small for 1500 MiB on one, missing on one), and the disks of the nodes (<code>sda</code> and <code>sdb</code>, so <code>vda</code> and <code>vdb</code> report NONE). The managed nodes use the addresses the paper shows, <code>172.25.250.10</code> to <code>172.25.250.13</code>, in the domain <code>lab.yellowtail.tech</code>; task 13 of the paper prints <code>lab.example.com</code> instead. Check your work against the real lab before you rely on it.</p>"
   + "<p><b>Passwords.</b> The passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 // ===LAB UI CONFIG-END===
@@ -3709,13 +3709,15 @@ function renderAbout(){
 }
 function renderTask(i){
   const q = QUESTIONS[i], key = taskKey(q), pre = PREREQ[q.id] || [], g = graded(), r = resultOf(q), shown = !!store.shown[key] && (!g || !!r);
+  const chk = !g && state.check && state.check.key === key ? state.check.r : null;
   const builds = pre.length ? "This task builds on task" + (pre.length > 1 ? "s " : " ") + pre.map(id => taskNo(byId(id))).join(" and ") + ". " : "";
   let h = "<div class='crumb'>TASK " + taskNo(q).toUpperCase() + " · " + (!g ? "NOT GRADED" : r ? "GRADED · " + r.got + " OF " + r.of : "GRADED MODE") + "</div><h1>" + esc(q.title) + "</h1>";
   h += "<div class='spec'>" + q.spec + "</div>";
   h += "<div class='helprow'><button class='hbtn' id='prevbtn'>◂ Previous</button>" + (i < QUESTIONS.length - 1 ? "<button class='hbtn' id='nextbtn'>Next ▸</button>" : "") + "</div>";
   if (!g) {
-    h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
-    h += "<div class='keys'>" + builds + "Nothing here is graded.</div>";
+    h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn' id='chkbtn'>" + (chk ? "Check again" : "Check my work") + "</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
+    h += "<div class='keys'>" + builds + "Nothing here is scored. Check my work lists which requirements of this task are met.</div>";
+    if (chk) h += resultHtml(chk, "CHECK") + "<div class='keys'>This is the task as it stood when you pressed the button. Press Check again after you change something.</div>";
   } else if (r) {
     h += resultHtml(r);
     h += "<div class='helprow'><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
@@ -3729,7 +3731,8 @@ function renderTask(i){
   if (gel("nextbtn")) gel("nextbtn").addEventListener("click", () => goQuestion(i + 1));
   const editing = () => { if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return true; } return false; };
   if (gel("prepbtn")) gel("prepbtn").addEventListener("click", () => { if (editing()) return; prepare(q); persistNow(); renderAll(); termSync(true); });
-  if (gel("resetbtn")) armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  if (gel("resetbtn")) armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; state.check = null; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  if (gel("chkbtn")) gel("chkbtn").addEventListener("click", () => checkWork(q));
   if (gel("ansbtn")) gel("ansbtn").addEventListener("click", () => { store.shown[key] = !shown; persistNow(); renderAll(); if (!shown) { const a = gel("stage").querySelector(".answerbox"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } });
 }
 
@@ -3760,7 +3763,7 @@ function setMode(m){
   const next = store.alt || freshSession(), mine = {};
   SESSION.forEach(k => { mine[k] = store[k]; store[k] = next[k]; });
   if (!store.shown || typeof store.shown !== "object") store.shown = {};
-  store.alt = mine; store.mode = m;
+  store.alt = mine; store.mode = m; state.check = null;
   state.cur = Number.isInteger(store.cur) && store.cur >= -1 && store.cur < QUESTIONS.length ? store.cur : -1;
   if (graded() && !store.exam) state.cur = -1;
   store.cur = state.cur; state.hidx = -1; editDone = null; paneKey = null;
@@ -3795,8 +3798,18 @@ function examScore(){
   const rs = QUESTIONS.map(resultOf);
   return { pct: 100 * rs.reduce((a, r) => a + (r.of ? r.got / r.of : 0), 0) / rs.length, full: rs.filter(r => r.got === r.of).length };
 }
-function resultHtml(r){
-  let h = "<div class='feedback show " + (r.got === r.of ? "good" : "bad") + "'><b>GRADED — " + r.got + " of " + r.of + " requirements met</b>";
+// Check my work, in sandbox mode: this task against its requirements, as it stands now. No score is kept.
+function checkWork(q){
+  if (graded()) return;
+  if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return; }
+  const g = gradeQuestion(q, store.env);
+  state.check = { key: taskKey(q), r: { res: g.res, notes: g.notes, got: g.got, of: g.of } };
+  renderAll();
+  const a = gel("stage").querySelector(".feedback"); if (a) a.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  termSync(true);
+}
+function resultHtml(r, head){
+  let h = "<div class='feedback show " + (r.got === r.of ? "good" : "bad") + "'><b>" + (head || "GRADED") + " — " + r.got + " of " + r.of + " requirements met</b>";
   h += "<ul class='reslist'>" + r.res.map(x => "<li class='" + (x.ok ? "ok" : "no") + "'><span>" + (x.ok ? "✔" : "✘") + "</span> " + esc(x.msg) + "</li>").join("") + "</ul>";
   if (r.notes && r.notes.length) h += r.notes.map(n => "<div class='gnote'>" + esc(n) + "</div>").join("");
   return h + "</div>";
@@ -3833,6 +3846,7 @@ function goQuestion(i){
   if (i < -1 || i >= QUESTIONS.length) return;
   if (graded() && !store.exam && i >= 0) { flash("Press Start the graded attempt first."); return; }
   saveTexts();
+  if (i !== state.cur) state.check = null;
   state.cur = i; store.cur = i; persist();
   if (store.jump && !graded() && i >= 0) jumpIn(QUESTIONS[i]);
   renderAll();

@@ -53,7 +53,7 @@ check("the page declares a policy that blocks everything by default", /default-s
 scripts.forEach((sc, i) => check("script " + (i + 1) + " of " + scripts.length + " is allowed by its hash", csp.indexOf("'sha256-" + crypto.createHash("sha256").update(sc).digest("base64") + "'") >= 0, "a script changed after the policy was written"));
 try { new Function(blocks[1]); check("the main script parses", true); } catch (e) { check("the main script parses", false, e.message); }
 check("graded mode is in the top bar: a switch, a clock and an End and grade button", /<button class="tbbtn" id="gradebtn"/.test(page) && /id="examclock" hidden>/.test(page) && /<button class="tbbtn" id="endbtn" hidden>/.test(page));
-check("the interface grades in two places only: to see whether a task is in place, and when a graded attempt ends", (ui.match(/gradeQuestion\(/g) || []).length === 2 && /function finishExam\(auto\)/.test(ui));
+check("the interface grades in three places only: to see whether a task is in place, for Check my work, and when a graded attempt ends", (ui.match(/gradeQuestion\(/g) || []).length === 3 && /function checkWork\(q\)/.test(ui) && /function finishExam\(auto\)/.test(ui));
 check("the Jump in switch is in the top bar and is wired to the task list", /<button class="tbbtn" id="jumpbtn"/.test(page) && /function jumpIn\(q\)/.test(ui) && /if \(store\.jump && !graded\(\) && i >= 0\) jumpIn\(QUESTIONS\[i\]\);/.test(ui));
 check("there are 16 tasks, numbered 1 to 16", X.EXAM.length === 16 && X.EXAM.every((q, i) => q.id === "Q" + (i + 1)));
 
@@ -126,6 +126,11 @@ console.log("== graded mode, driven through the page's own interface code agains
   if (booted) {
     const pct = () => run("examScore().pct"), blank = () => run("QUESTIONS.every(q => gradeQuestion(q, store.env).got === 0)");
     check("the page starts in sandbox mode, with the graded controls hidden", run("store.mode") === "sandbox" && els.endbtn.hidden && els.examclock.hidden && !els.jumpbtn.hidden);
+    check("a sandbox task offers Check my work, and shows nothing until it is pressed", (run("goQuestion(0)"), /id='chkbtn'>Check my work</.test(els.stage.innerHTML) && !/reslist/.test(els.stage.innerHTML)));
+    check("   on a bare system it lists every requirement of the task as not met", (run("checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='no'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='ok'>/.test(els.stage.innerHTML) && /CHECK — 0 of/.test(els.stage.innerHTML)));
+    check("   once the task is done it lists every requirement as met", (run("applySteps(QUESTIONS[0]); checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='ok'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='no'>/.test(els.stage.innerHTML)));
+    check("   the list goes away when another task is opened, and no score is kept", (run("goQuestion(1)"), !/reslist/.test(els.stage.innerHTML)) && run("store.exam") === null);
+    run("wipeSession(-1)");
     run("sh.feed('touch /root/sandbox-file')");
     run("setMode('graded')");
     check("the switch turns graded mode on and hides Jump in and Reset sandbox", run("store.mode") === "graded" && els.jumpbtn.hidden && els.resetall.hidden && /on$/.test(els.gradebtn.textContent));
@@ -133,7 +138,7 @@ console.log("== graded mode, driven through the page's own interface code agains
     run("startExam()");
     check("starting gives a bare system of its own and a full clock", run("store.exam.left") === 240 * 60000 && !run("!!store.env.fs['/root/sandbox-file']") && blank() && !els.endbtn.hidden && els.timeleft.textContent === "4:00:00");
     check("Jump in does nothing in graded mode, even if it was left on", (run("store.jump = true; goQuestion(5)"), blank()) && run("state.cur") === 5);
-    check("a task page in a running attempt offers no answer and no set-up", !/ansbtn|prepbtn|resetbtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
+    check("a task page in a running attempt offers no answer, no set-up and no check", (run("checkWork(QUESTIONS[5])"), true) && !/ansbtn|prepbtn|resetbtn|chkbtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
     run("store.jump = false; QUESTIONS.forEach(q => applySteps(q))");
     run("setMode('sandbox')");
     check("switching back returns the sandbox as it was left, untouched by the attempt", run("store.mode") === "sandbox" && run("!!store.env.fs['/root/sandbox-file']") && blank() && els.endbtn.hidden);
