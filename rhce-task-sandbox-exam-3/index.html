@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EX294 Task Sandbox Exam 3 — Ungraded, Any Task, In a Terminal</title>
-<meta name="description" content="Ungraded EX294 practice on the 16 tasks of practice exam 3, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely.">
+<title>EX294 Task Sandbox Exam 3 — Any Task in a Terminal, Sandbox or Graded</title>
+<meta name="description" content="EX294 practice on the 16 tasks of practice exam 3, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-4baELbkLiECChJ14n4QRa2W9ShqZMpVz3J7NawXVuJE='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-LOhBe26t3ruEKOu4z7HZS0Et+Tl4nr/NtP2B1QU3VA0='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -58,6 +58,7 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   #endbtn,#newbtn{border-color:#a8473d;color:#ffb4a8}
   .tbbtn.armed{background:#8f2a20;color:#fff;border-color:#8f2a20}
   .tbbtn.on{background:#1c71d8;color:#fff;border-color:#1c71d8}
+  [hidden]{display:none!important}
 
   /* the desktop and its windows */
   #desk{flex:1;min-height:0;display:flex;gap:12px;padding:12px}
@@ -201,7 +202,9 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   <div class="tb-side"><span>Activities</span><span class="tb-app">EX294 Task Sandbox Exam 3</span></div>
   <div class="tb-clock"><b id="clock"></b></div>
   <div class="tb-side right">
-    <span class="tb-stat">Not graded</span>
+    <button class="tbbtn" id="gradebtn" title="Graded mode: the same tasks on a fresh system of their own, against a clock, with a score at the end. Your sandbox work is kept and is waiting when you switch back">Graded mode: off</button>
+    <span class="tb-stat" id="examclock" hidden>Time left <b id="timeleft"></b></span>
+    <button class="tbbtn" id="endbtn" hidden>End and grade</button>
     <button class="tbbtn" id="jumpbtn" title="Jump in: when this is on, opening a task builds everything it depends on and puts the terminal where the task is worked">Jump in: off</button>
     <button class="tbbtn" id="themebtn" title="Switch between the light and the dark theme">☾ Dark</button>
     <button class="tbbtn" id="resetall">Reset sandbox</button>
@@ -3426,9 +3429,11 @@ function syntaxSync(fi){
 }
 // ===LAB UI===
 // The task sandbox: the tasks and the simulated control node of the practice
-// exam, with no clock, no score and no grading. Any task can be opened at any
-// time. One environment is kept in localStorage: the filesystem, the working
-// directory, the terminal scrollback and any file open in the editor.
+// exam. In sandbox mode there is no clock, no score and no grading, and any task
+// can be opened at any time. Graded mode is a timed attempt at the same tasks on
+// a system of its own, graded once, when it ends. Both systems are kept in
+// localStorage: the filesystem, the working directory, the terminal scrollback
+// and any file open in the editor.
 // ===LAB UI CONFIG-START===
 const LS_KEY = "rhce-sandbox-exam3-v1", PAGE_NAME = "EX294 Task Sandbox Exam 3";
 // What each task needs to exist before it can be worked on its own.
@@ -3442,7 +3447,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of RHCE Cert-Prep Pract
   + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li></ul>"
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on (the accounts, the keys, the installed packages, the files and the state of the managed nodes) and makes the terminal the exam account in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>chmod</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code>, <code>dnf install</code>, <code>sudo</code>, <code>useradd</code>, <code>passwd</code>, <code>su</code>, <code>ssh-keygen</code>, <code>ssh-copy-id</code>, <code>ssh</code>, shell scripts (<code>./script.sh</code> or <code>bash script.sh</code>) and the <code>ansible</code> commands, ad hoc commands included. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
-  + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package that cannot be installed because task 2 has not defined the repositories, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. It does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
+  + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package that cannot be installed because task 2 has not defined the repositories, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. In sandbox mode it does not tell you whether a task meets its requirements. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>What is assumed.</b> The exam paper does not give these, so the sandbox chooses them: that Ansible and the <code>sysadmin</code> account on the managed nodes are yours to set up, the contents of the files on the exam server (<code>roles.yml</code>, <code>haproxy.cfg.j2</code>, <code>hello.php.j2</code>, <code>main.yml</code>, <code>hosts.j2</code>, <code>user_list.yml</code>, <code>hwreport.empty</code>, <code>sal.yml</code>) and of the two Galaxy roles, the size of the <code>yellowtail</code> volume group on each node (large on two, too small for 1500 MiB on one, missing on one), and the disks of the nodes (<code>sda</code> and <code>sdb</code>, so <code>vda</code> and <code>vdb</code> report NONE). The managed nodes use the addresses the paper shows, <code>172.25.250.10</code> to <code>172.25.250.13</code>, in the domain <code>lab.yellowtail.tech</code>; task 13 of the paper prints <code>lab.example.com</code> instead. Check your work against the real lab before you rely on it.</p>"
   + "<p><b>Passwords.</b> The passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 // ===LAB UI CONFIG-END===
@@ -3451,12 +3456,24 @@ const EDITOR = { lang: "text" };
 const QUESTIONS = EXAM.slice(); // both versions of task 9 are offered
 let activeFile = 0;
 const state = { cur: -1, hidx: -1, hsave: "" };
-function freshStore(){ return { env: newEnv(), scroll: [], draft: null, cur: -1, shown: {} }; }
+// A session is one system and what is on screen for it. The store holds the live session in the five
+// fields below; the session of the other mode waits in store.alt until the Graded mode switch swaps them.
+const SESSION = ["env", "scroll", "draft", "cur", "shown"], EXAM_MS = 240 * 60000, PASS_PCT = 70;
+function freshSession(){ return { env: newEnv(), scroll: [], draft: null, cur: -1, shown: {} }; }
+function freshStore(){ const f = freshSession(); f.mode = "sandbox"; f.alt = null; f.exam = null; return f; }
 let store = null;
 try { const s = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (s && typeof s === "object" && s.env && s.env.fs && Array.isArray(s.scroll)) store = s; } catch (e) {}
 if (!store) store = freshStore();
 if (!store.shown || typeof store.shown !== "object") store.shown = {};
+if (store.mode !== "graded") store.mode = "sandbox";
+if (!store.alt || typeof store.alt !== "object" || !store.alt.env || !store.alt.env.fs || !Array.isArray(store.alt.scroll)) store.alt = null;
+// store.exam is the graded attempt: the time left, and once it has ended, the result of every task.
+if (!store.exam || typeof store.exam !== "object" || typeof store.exam.left !== "number" || !store.exam.results) store.exam = null;
+function graded(){ return store.mode === "graded"; }
+function running(){ return graded() && !!store.exam && !store.exam.done; }
+function resultOf(q){ return graded() && store.exam && store.exam.done ? store.exam.results[taskKey(q)] || { res: [], notes: [], got: 0, of: 1 } : null; }
 state.cur = Number.isInteger(store.cur) && store.cur >= -1 && store.cur < QUESTIONS.length ? store.cur : -1;
+if (graded() && !store.exam) state.cur = -1;
 let persistTimer = null;
 function persistNow(){ if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; } try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (e) {} }
 function persist(){ if (!persistTimer) persistTimer = setTimeout(persistNow, 350); }
@@ -3467,9 +3484,9 @@ function saveTexts(){ const ta = gel("ta0"); if (store.draft && ta) { store.draf
 function focusEditor(){ const ta = gel("ta0"); if (ta) { ta.focus({ preventScroll: true }); caretSync(0); } }
 
 const ttyBar = gel("ttybar");
-const TTY_TEXT = "Sandbox: nothing is graded.   Tab completes   ·   ↑ ↓ history   ·   Ctrl+L clears   ·   Alt+← → changes task   ·   in the editor: Esc, then :wq";
+function ttyText(){ return (!graded() ? "Sandbox: nothing is graded." : !store.exam ? "Graded mode: press Start to begin." : store.exam.done ? "Graded mode: this attempt has been graded." : "Graded mode: graded when the attempt ends.") + "   Tab completes   ·   ↑ ↓ history   ·   Ctrl+L clears   ·   Alt+← → changes task   ·   in the editor: Esc, then :wq"; }
 let ttyTimer = null;
-function flash(msg){ ttyBar.textContent = msg; ttyBar.classList.add("flash"); if (ttyTimer) clearTimeout(ttyTimer); ttyTimer = setTimeout(() => { ttyBar.textContent = TTY_TEXT; ttyBar.classList.remove("flash"); }, 3500); }
+function flash(msg){ ttyBar.textContent = msg; ttyBar.classList.add("flash"); if (ttyTimer) clearTimeout(ttyTimer); ttyTimer = setTimeout(() => { ttyTimer = null; ttyBar.textContent = ttyText(); ttyBar.classList.remove("flash"); }, 3500); }
 
 // --- the shell session -----------------------------------------------------------
 let sh = null, editDone = null;
@@ -3668,8 +3685,10 @@ function renderNav(){
     d.onclick = () => goQuestion(i);
     el.appendChild(d);
   };
-  add(-1, "About the sandbox", "how it works");
-  QUESTIONS.forEach((q, i) => add(i, "Task " + taskNo(q), q.title));
+  if (!graded()) add(-1, "About the sandbox", "how it works");
+  else if (store.exam && store.exam.done) add(-1, "Result", "score and breakdown");
+  else add(-1, "Graded exam", "conditions and clock");
+  QUESTIONS.forEach((q, i) => { const r = resultOf(q); add(i, "Task " + taskNo(q), (r ? r.got + " of " + r.of + " · " : "") + q.title); });
   const c = el.querySelector(".qitem.current"); if (c) c.scrollIntoView({ block: "nearest" });
 }
 function armed(btn, label, armedLabel, fn){
@@ -3681,39 +3700,149 @@ function armed(btn, label, armedLabel, fn){
     fn();
   });
 }
+const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
-  gel("stage").innerHTML = "<h1>" + PAGE_NAME + "</h1><div class='spec'>" + ABOUT_HTML + "</div>"
+  if (graded()) { if (store.exam && store.exam.done) renderResult(); else renderExamIntro(); return; }
+  gel("stage").innerHTML = "<h1>" + PAGE_NAME + "</h1><div class='spec'>" + ABOUT_HTML + GRADED_NOTE + "</div>"
     + "<div class='helprow'><button class='hbtn submit' id='nextbtn'>Go to task 1 ▸</button></div>";
   gel("nextbtn").addEventListener("click", () => goQuestion(0));
 }
 function renderTask(i){
-  const q = QUESTIONS[i], key = taskKey(q), pre = PREREQ[q.id] || [], shown = !!store.shown[key];
-  let h = "<div class='crumb'>TASK " + taskNo(q).toUpperCase() + " · NOT GRADED</div><h1>" + esc(q.title) + "</h1>";
+  const q = QUESTIONS[i], key = taskKey(q), pre = PREREQ[q.id] || [], g = graded(), r = resultOf(q), shown = !!store.shown[key] && (!g || !!r);
+  const builds = pre.length ? "This task builds on task" + (pre.length > 1 ? "s " : " ") + pre.map(id => taskNo(byId(id))).join(" and ") + ". " : "";
+  let h = "<div class='crumb'>TASK " + taskNo(q).toUpperCase() + " · " + (!g ? "NOT GRADED" : r ? "GRADED · " + r.got + " OF " + r.of : "GRADED MODE") + "</div><h1>" + esc(q.title) + "</h1>";
   h += "<div class='spec'>" + q.spec + "</div>";
   h += "<div class='helprow'><button class='hbtn' id='prevbtn'>◂ Previous</button>" + (i < QUESTIONS.length - 1 ? "<button class='hbtn' id='nextbtn'>Next ▸</button>" : "") + "</div>";
-  h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
-  h += "<div class='keys'>" + (pre.length ? "This task builds on task" + (pre.length > 1 ? "s " : " ") + pre.map(id => taskNo(byId(id))).join(" and ") + ". " : "") + "Nothing here is graded.</div>";
+  if (!g) {
+    h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
+    h += "<div class='keys'>" + builds + "Nothing here is graded.</div>";
+  } else if (r) {
+    h += resultHtml(r);
+    h += "<div class='helprow'><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
+    h += "<div class='keys'>This is the result as the system stood when the attempt ended. The terminal is still live, and nothing you do in it now changes the result.</div>";
+  } else {
+    h += "<div class='keys'>" + builds + "Graded mode: there are no answers and no set-up buttons. This task is graded as the system stands when the attempt ends.</div>";
+  }
   if (shown) h += answerHtml(q);
   gel("stage").innerHTML = h;
   gel("prevbtn").addEventListener("click", () => goQuestion(i - 1));
   if (gel("nextbtn")) gel("nextbtn").addEventListener("click", () => goQuestion(i + 1));
   const editing = () => { if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return true; } return false; };
   if (gel("prepbtn")) gel("prepbtn").addEventListener("click", () => { if (editing()) return; prepare(q); persistNow(); renderAll(); termSync(true); });
-  armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
-  gel("ansbtn").addEventListener("click", () => { store.shown[key] = !shown; persistNow(); renderAll(); if (!shown) { const a = gel("stage").querySelector(".answerbox"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+  if (gel("resetbtn")) armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  if (gel("ansbtn")) gel("ansbtn").addEventListener("click", () => { store.shown[key] = !shown; persistNow(); renderAll(); if (!shown) { const a = gel("stage").querySelector(".answerbox"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+}
+
+// --- graded mode ----------------------------------------------------------------------
+// A timed attempt on a system of its own. Nothing is graded while it runs. When the candidate ends it,
+// or the time runs out, every task is graded once, on the state of the system at that moment.
+function fmtClock(ms){ const t = Math.max(0, Math.ceil(ms / 1000)), two = n => String(n).padStart(2, "0"); return Math.floor(t / 3600) + ":" + two(Math.floor(t % 3600 / 60)) + ":" + two(t % 60); }
+function clockSync(){ gel("timeleft").textContent = store.exam ? fmtClock(store.exam.left) : ""; }
+// Start the live session again from a bare system.
+function wipeSession(cur){
+  Object.assign(store, freshSession());
+  state.cur = cur; store.cur = cur; state.hidx = -1; editDone = null; paneKey = null;
+  bootShell(); termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM);
+}
+function syncChrome(){
+  const g = graded(), b = gel("gradebtn");
+  document.body.dataset.mode = store.mode;
+  b.textContent = "Graded mode: " + (g ? "on" : "off"); b.classList.toggle("on", g);
+  gel("jumpbtn").hidden = g; gel("resetall").hidden = g;
+  gel("endbtn").hidden = !running(); gel("examclock").hidden = !running();
+  clockSync();
+}
+function showNow(){ renderAll(); gel("stage").scrollTop = 0; if (store.draft) focusEditor(); else termSync(true); }
+// The switch: put the live session away, bring the other mode's session out.
+function setMode(m){
+  if (m === store.mode) return;
+  if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return; }
+  const next = store.alt || freshSession(), mine = {};
+  SESSION.forEach(k => { mine[k] = store[k]; store[k] = next[k]; });
+  if (!store.shown || typeof store.shown !== "object") store.shown = {};
+  store.alt = mine; store.mode = m;
+  state.cur = Number.isInteger(store.cur) && store.cur >= -1 && store.cur < QUESTIONS.length ? store.cur : -1;
+  if (graded() && !store.exam) state.cur = -1;
+  store.cur = state.cur; state.hidx = -1; editDone = null; paneKey = null;
+  bootShell();
+  if (!store.scroll.length) termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM);
+  syncChrome(); persistNow(); showNow();
+}
+function startExam(){
+  if (!graded() || store.exam) return;
+  wipeSession(0);
+  store.exam = { left: EXAM_MS, done: false, auto: false, results: {} };
+  syncChrome(); persistNow(); showNow();
+}
+// Throw the attempt away, graded or not, and return to the first screen of graded mode.
+function dropExam(){
+  if (!graded()) return;
+  store.exam = null; wipeSession(-1);
+  syncChrome(); persistNow(); showNow();
+}
+function finishExam(auto){
+  if (!running()) return;
+  if (store.draft && !auto) { flash("Close the editor first: Esc, then :wq or :q!"); return; }
+  const ex = store.exam; ex.results = {};
+  QUESTIONS.forEach(q => { const g = gradeQuestion(q, store.env); ex.results[taskKey(q)] = { res: g.res, notes: g.notes, got: g.got, of: g.of }; });
+  ex.done = true; ex.auto = !!auto; ex.left = Math.max(0, ex.left);
+  termPrint("sandbox: the graded attempt has ended" + (auto ? " because the time ran out" : "") + ". The result is in the window on the left.");
+  state.cur = -1; store.cur = -1;
+  syncChrome(); persistNow(); showNow();
+}
+// Every task counts the same, and earns the share of its requirements that are met.
+function examScore(){
+  const rs = QUESTIONS.map(resultOf);
+  return { pct: 100 * rs.reduce((a, r) => a + (r.of ? r.got / r.of : 0), 0) / rs.length, full: rs.filter(r => r.got === r.of).length };
+}
+function resultHtml(r){
+  let h = "<div class='feedback show " + (r.got === r.of ? "good" : "bad") + "'><b>GRADED — " + r.got + " of " + r.of + " requirements met</b>";
+  h += "<ul class='reslist'>" + r.res.map(x => "<li class='" + (x.ok ? "ok" : "no") + "'><span>" + (x.ok ? "✔" : "✘") + "</span> " + esc(x.msg) + "</li>").join("") + "</ul>";
+  if (r.notes && r.notes.length) h += r.notes.map(n => "<div class='gnote'>" + esc(n) + "</div>").join("");
+  return h + "</div>";
+}
+function renderExamIntro(){
+  const on = !!store.exam;
+  let h = "<div class='crumb'>GRADED MODE</div><h1>" + PAGE_NAME + ": graded attempt</h1><div class='spec'>"
+    + "<p><b>What this is.</b> The same " + QUESTIONS.length + " tasks, on a fresh system of its own, against a clock of 240 minutes, with a score at the end. Your sandbox work is kept apart and is waiting when you turn the <b>Graded mode</b> switch off.</p>"
+    + "<p><b>Conditions.</b> There are no answers, no set-up buttons and no Jump in. The system starts bare, and later tasks build on earlier ones, so work them in order unless you know what a task depends on. You may copy and paste, as in a real terminal.</p>"
+    + "<p><b>The clock.</b> It runs whenever this page is open with graded mode on. Turning graded mode off, or closing the page, stops the clock, and it carries on from the same place when you come back. The attempt ends when you press <b>End and grade</b> in the top bar, twice, or when the time runs out.</p>"
+    + "<p><b>How it is graded.</b> Nothing is graded while you work. When the attempt ends, every task is graded once, on the system as it stands: the files on the control node, what has been run, and what your runs did to the managed nodes. A playbook that was never run, or that was changed after its last run, does not count as run. Your YAML is parsed and judged on what it would do: which hosts it reaches, which module it calls, and with which arguments. Short module names and fully qualified names both pass.</p>"
+    + "<p><b>The score.</b> Every task counts the same, and a task earns the share of its requirements that are met. The pass mark is " + PASS_PCT + " percent, the proportion the real exam asks for (210 of 300). Treat the number as a guide: this is a simulation, and a pass here is necessary and not sufficient. The full test is still a real control node.</p></div>";
+  h += on ? "<div class='helprow'><button class='hbtn submit' id='nextbtn'>Go to task 1 ▸</button><button class='hbtn' id='dropbtn'>Start over</button></div><div class='keys'>The attempt is running: " + fmtClock(store.exam.left) + " left when this screen was opened.</div>"
+          : "<div class='helprow'><button class='hbtn submit' id='startbtn'>Start the graded attempt</button><button class='hbtn' id='backbtn'>Back to sandbox mode</button></div><div class='keys'>The clock starts when you press Start.</div>";
+  gel("stage").innerHTML = h;
+  if (on) { gel("nextbtn").addEventListener("click", () => goQuestion(0)); armed(gel("dropbtn"), "Start over", "Press again: erases this attempt", dropExam); }
+  else { gel("startbtn").addEventListener("click", startExam); gel("backbtn").addEventListener("click", () => setMode("sandbox")); }
+}
+function renderResult(){
+  const ex = store.exam, sc = examScore(), pass = sc.pct >= PASS_PCT - 1e-9;
+  let h = "<div class='crumb'>GRADED MODE · RESULT</div>";
+  h += "<div class='verdict " + (pass ? "pass" : "fail") + "'><div class='big'>" + (pass ? "PASS" : "FAIL") + "</div><div class='num'>" + (Math.floor(sc.pct * 10 + 1e-6) / 10).toFixed(1) + " %</div><div>Pass mark " + PASS_PCT + " % · " + sc.full + " of " + QUESTIONS.length + " tasks fully met · time used " + fmtClock(EXAM_MS - ex.left) + " of " + fmtClock(EXAM_MS) + " · " + (ex.auto ? "The clock ran out." : "You ended the attempt.") + "</div></div>";
+  h += "<table class='restab'><thead><tr><th>Task</th><th>Requirements met</th></tr></thead><tbody>";
+  QUESTIONS.forEach((q, i) => { const r = resultOf(q); h += "<tr data-i='" + i + "'><td>" + taskNo(q) + ". " + esc(q.title) + "</td><td class='" + (r.got === r.of ? "ok" : (r.got ? "part" : "no")) + "'>" + r.got + " / " + r.of + "</td></tr>"; });
+  h += "</tbody></table>";
+  h += "<div class='keys'>Select a task, here or in the list on the left, to see which of its requirements were met and to reveal a model answer. To practise a task you missed, turn graded mode off and work it in the sandbox.</div>";
+  h += "<div class='helprow'><button class='hbtn' id='dropbtn'>Start a new attempt</button><button class='hbtn' id='backbtn'>Back to sandbox mode</button></div>";
+  gel("stage").innerHTML = h;
+  gel("stage").querySelectorAll("tr[data-i]").forEach(tr => tr.addEventListener("click", () => goQuestion(parseInt(tr.getAttribute("data-i"), 10))));
+  armed(gel("dropbtn"), "Start a new attempt", "Press again: erases this result", dropExam);
+  gel("backbtn").addEventListener("click", () => setMode("sandbox"));
 }
 function goQuestion(i){
   if (i < -1 || i >= QUESTIONS.length) return;
+  if (graded() && !store.exam && i >= 0) { flash("Press Start the graded attempt first."); return; }
   saveTexts();
   state.cur = i; store.cur = i; persist();
-  if (store.jump && i >= 0) jumpIn(QUESTIONS[i]);
+  if (store.jump && !graded() && i >= 0) jumpIn(QUESTIONS[i]);
   renderAll();
   gel("stage").scrollTop = 0;
   if (store.draft) focusEditor(); else termSync(true);
 }
 function renderAll(){
   document.body.dataset.view = "exam";
-  gel("tasktitle").textContent = "Sandbox Tasks";
+  gel("tasktitle").textContent = graded() ? "Graded Attempt" : "Sandbox Tasks";
+  if (!ttyTimer) ttyBar.textContent = ttyText();
   renderNav();
   if (state.cur < 0) renderAbout(); else renderTask(state.cur);
   renderPane();
@@ -3721,7 +3850,19 @@ function renderAll(){
 function setTheme(t){ document.documentElement.dataset.theme = t; gel("themebtn").textContent = t === "dark" ? "☀ Light" : "☾ Dark"; try { localStorage.setItem("rhce-exam-theme", t); } catch (e) {} }
 gel("themebtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { const j = !!store.jump; store = freshStore(); store.jump = j; editDone = null; paneKey = null; bootShell(); termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM); persistNow(); renderAll(); termSync(true); });
+// Reset sandbox erases the sandbox system only: the Jump in setting and any graded attempt are kept.
+armed(gel("resetall"), "Reset sandbox", "Press again: erases everything", () => { if (graded()) return; wipeSession(state.cur); persistNow(); renderAll(); termSync(true); });
+gel("gradebtn").addEventListener("click", () => setMode(graded() ? "sandbox" : "graded"));
+armed(gel("endbtn"), "End and grade", "Press again: grades everything now", () => finishExam(false));
+// The clock of a graded attempt runs only while the page is open in graded mode.
+let clockAt = Date.now(), clockSaved = 0;
+setInterval(() => {
+  const now = Date.now(), dt = Math.max(0, now - clockAt); clockAt = now;
+  if (!running()) return;
+  store.exam.left -= dt; clockSync();
+  if (store.exam.left <= 0) { finishExam(true); return; }
+  if (now - clockSaved > 15000) { clockSaved = now; persist(); }
+}, 1000);
 function setJump(on){ store.jump = !!on; const b = gel("jumpbtn"); b.textContent = "Jump in: " + (store.jump ? "on" : "off"); b.classList.toggle("on", store.jump); }
 gel("jumpbtn").addEventListener("click", () => { setJump(!store.jump); if (store.jump && state.cur >= 0) jumpIn(QUESTIONS[state.cur]); persistNow(); renderAll(); if (store.draft) focusEditor(); else termSync(true); });
 setJump(!!store.jump);
@@ -3733,8 +3874,9 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("beforeunload", () => { saveTexts(); persistNow(); });
 
-ttyBar.textContent = TTY_TEXT;
+ttyBar.textContent = ttyText();
 bootShell();
+syncChrome();
 if (!store.scroll.length) termPrint("Last login: " + new Date().toDateString() + " from " + LOGIN_FROM);
 renderAll();
 if (store.draft) focusEditor(); else termSync(true);
