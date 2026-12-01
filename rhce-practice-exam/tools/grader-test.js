@@ -3,6 +3,8 @@
 // the model answer of every question is replayed through the simulated shell and must
 // score 100%; an untouched system must score 0; known mistakes must lose marks and must
 // produce the error the real tool would print; other valid styles must still score 100%.
+// The interface (sandbox mode, Check my work, Complete previous tasks, graded mode) is
+// driven through the page's own code against a stand-in for the browser.
 const fs = require("fs"), vm = require("vm");
 const page = fs.readFileSync(__dirname + "/../index.html", "utf8");
 const blocks = [...page.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map(m => m[1]);
@@ -206,6 +208,68 @@ const scripts = [...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m =
 check("the page declares a policy that blocks everything by default", /default-src 'none'/.test(csp) && !/script-src[^;]*unsafe/.test(csp), csp);
 scripts.forEach((sc, i) => check("script " + (i + 1) + " of " + scripts.length + " is allowed by its hash", csp.indexOf("'sha256-" + require("crypto").createHash("sha256").update(sc).digest("base64") + "'") >= 0, "a script changed after the policy was written: rebuild the hashes in the meta tag"));
 check("the policy comes before the first script", page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
+
+console.log("== sandbox mode and graded mode, driven through the page's own interface code against a stand-in for the browser ==");
+{ const els = {}, ticks = [], saved = {};
+  const el = () => ({ value: "", textContent: "", innerHTML: "", hidden: false, scrollTop: 0, scrollHeight: 0, style: {}, dataset: {}, title: "", className: "",
+    classList: { add(){}, remove(){}, toggle(){} }, addEventListener(){}, appendChild(){}, focus(){}, scrollIntoView(){}, setSelectionRange(){},
+    querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, getContext(){ throw new Error("no canvas"); } });
+  const doc = { getElementById: id => els[id] || (els[id] = el()), createElement: el, addEventListener(){}, documentElement: el(), body: el() };
+  const w = { console, document: doc, localStorage: { getItem: k => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } },
+    setInterval: f => { ticks.push(f); return ticks.length; }, setTimeout: () => 0, clearTimeout(){}, addEventListener(){}, getSelection: () => "", matchMedia: () => ({ matches: false }) };
+  w.globalThis = w; w.self = w; w.window = w; vm.createContext(w);
+  const run = code => vm.runInContext(code, w);
+  let booted = true; try { run(blocks[0] + "\n" + blocks[1]); } catch (e) { booted = false; check("the page starts", false, e.stack); }
+  if (booted) {
+    const pct = () => run("examScore().pct"), blank = () => run("QUESTIONS.every(q => gradeQuestion(q, store.env).got === 0)");
+    check("the page starts in sandbox mode, with the graded controls hidden", run("store.mode") === "sandbox" && els.endbtn.hidden && els.examclock.hidden && !els.jumpbtn.hidden);
+    check("a sandbox task offers Check my work, and shows nothing until it is pressed", (run("goQuestion(0)"), /id='chkbtn'>Check my work</.test(els.stage.innerHTML) && !/reslist/.test(els.stage.innerHTML)));
+    check("   on a bare system it lists every requirement of the task as not met", (run("checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='no'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='ok'>/.test(els.stage.innerHTML) && /CHECK — 0 of/.test(els.stage.innerHTML)));
+    check("   once the task is done it lists every requirement as met", (run("applySteps(QUESTIONS[0]); checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='ok'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='no'>/.test(els.stage.innerHTML)));
+    check("   the list goes away when another task is opened, and no score is kept", (run("goQuestion(1)"), !/reslist/.test(els.stage.innerHTML)) && run("store.exam") === null);
+    { const n = run("QUESTIONS.length"); let okPrev = true, okSelf = true, okThen = true, why = "";
+      for (let i = 1; i < n; i++) {
+        run("wipeSession(-1)"); run("goQuestion(" + i + "); completePrev(QUESTIONS[" + i + "])");
+        const bad = run("QUESTIONS.slice(0, " + i + ").filter(t => t.id !== QUESTIONS[" + i + "].id && !QUESTIONS.some(v => v.id === t.id && isDone(v))).map(taskNo).join(' ')");
+        if (bad) { okPrev = false; why += "from task " + run("taskNo(QUESTIONS[" + i + "])") + ": not complete: " + bad + "\n"; }
+        if (run("isDone(QUESTIONS[" + i + "])")) okSelf = false;
+        if (!run("applySteps(QUESTIONS[" + i + "]), isDone(QUESTIONS[" + i + "])")) { okThen = false; why += "task " + run("taskNo(QUESTIONS[" + i + "])") + " cannot be completed after its predecessors\n"; }
+      }
+      check("Complete previous tasks, from every task in turn, completes every task before it", okPrev, why);
+      check("   it leaves the task itself for the user", okSelf);
+      check("   and the task can then be worked to a full check", okThen, why);
+      run("wipeSession(-1)"); run("goQuestion(1)");
+      check("   the button is on every task but the first", /id='donebtn'>Complete previous tasks</.test(els.stage.innerHTML) && (run("goQuestion(0)"), !/donebtn/.test(els.stage.innerHTML))); }
+    run("wipeSession(-1)");
+    run("sh.feed('touch /home/student/sandbox-file')");
+    run("setMode('graded')");
+    check("the switch turns graded mode on and hides Jump in and Reset sandbox", run("store.mode") === "graded" && els.jumpbtn.hidden && els.resetall.hidden && /on$/.test(els.gradebtn.textContent));
+    check("no task opens before the attempt is started", (run("goQuestion(3)"), run("state.cur")) === -1 && run("store.exam") === null);
+    run("startExam()");
+    check("a graded attempt draws one version of task 9 and leaves the other out", run("examTasks().length") === 16 && /^[AB]$/.test(run("store.exam.variant")) && run("examTasks().filter(q => q.id === 'Q9').length") === 1 && run("examTasks().filter(q => q.id === 'Q9').map(taskNo).join()") === "9");
+    check("   Next and Previous step over the version that was not drawn, and it cannot be opened", (() => { const out = run("QUESTIONS.findIndex(q => !inExam(q))"), a = run("QUESTIONS.findIndex(q => q.id === 'Q8')"), b = run("QUESTIONS.findIndex(q => q.id === 'Q10')"); run("goQuestion(" + a + "); goQuestion(" + out + ")"); return run("state.cur") === a && run("step(" + a + ", 1)") !== out && run("step(" + b + ", -1)") !== out && run("step(" + a + ", 1)") < b; })());
+    check("starting gives a bare system of its own and a full clock", run("store.exam.left") === 240 * 60000 && !run("!!fsIsFile(store.env, '/home/student/sandbox-file')") && blank() && !els.endbtn.hidden && els.timeleft.textContent === "4:00:00");
+    check("Jump in does nothing in graded mode, even if it was left on", (run("store.jump = true; goQuestion(5)"), blank()) && run("state.cur") === 5);
+    check("a task page in a running attempt offers no answer, no set-up and no check", (run("checkWork(QUESTIONS[5]); completePrev(QUESTIONS[5])"), blank()) && !/ansbtn|prepbtn|resetbtn|chkbtn|donebtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
+    run("store.jump = false; QUESTIONS.forEach(q => applySteps(q))");
+    run("setMode('sandbox')");
+    check("switching back returns the sandbox as it was left, untouched by the attempt", run("store.mode") === "sandbox" && run("!!fsIsFile(store.env, '/home/student/sandbox-file')") && blank() && els.endbtn.hidden);
+    check("   and the sandbox lists both versions of task 9 again", run("examTasks().length") === 17 && run("QUESTIONS.filter(q => q.id === 'Q9').map(taskNo).join()") === "9a,9b");
+    check("   and both systems are written to storage", (run("persistNow()"), (() => { const s = JSON.parse(saved[run("LS_KEY")]); return s.mode === "sandbox" && !!s.alt && !!s.alt.env.fs && !!s.exam && !s.exam.done; })()));
+    run("setMode('graded')"); run("finishExam(false)");
+    check("ending the attempt grades every task once: the model answers score 100", run("store.exam.done") === true && Math.abs(pct() - 100) < 1e-9 && run("examScore().full") === 16, String(pct()));
+    check("   the result screen says PASS and lists every task", /class='verdict pass'/.test(els.stage.innerHTML) && (els.stage.innerHTML.match(/<tr data-i=/g) || []).length === 16);
+    check("   a graded task shows its requirements and offers the answer", (run("goQuestion(0)"), /class='reslist'/.test(els.stage.innerHTML) && /id='ansbtn'/.test(els.stage.innerHTML)));
+    run("fsRm(store.env, PROJ)");
+    check("   and work done after the end does not change the result", Math.abs(pct() - 100) < 1e-9);
+    run("dropExam()"); run("startExam()"); run("finishExam(false)");
+    check("an attempt with nothing done scores 0 and fails", pct() === 0 && (run("goQuestion(-1)"), /class='verdict fail'/.test(els.stage.innerHTML)));
+    run("dropExam()"); run("startExam()"); run("store.exam.left = 0"); ticks.forEach(f => f());
+    check("when the clock runs out the attempt is graded as it stands", run("store.exam.done") === true && run("store.exam.auto") === true);
+    run("setMode('sandbox')"); run("startExam(); finishExam(false)");
+    check("nothing can be started or graded from sandbox mode", run("store.mode") === "sandbox" && run("store.exam.auto") === true);
+  }
+}
 
 // The terminal's colours: the painter is taken out of the page as it ships and given known output.
 { const src = require("fs").readFileSync(__dirname + "/../index.html", "utf8"), a = src.indexOf("// --- colour"), b = src.indexOf("// --- end colour");
