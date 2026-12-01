@@ -130,6 +130,19 @@ console.log("== graded mode, driven through the page's own interface code agains
     check("   on a bare system it lists every requirement of the task as not met", (run("checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='no'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='ok'>/.test(els.stage.innerHTML) && /CHECK — 0 of/.test(els.stage.innerHTML)));
     check("   once the task is done it lists every requirement as met", (run("applySteps(QUESTIONS[0]); checkWork(QUESTIONS[0])"), (els.stage.innerHTML.match(/<li class='ok'>/g) || []).length === X.EXAM[0].checks.length && !/<li class='no'>/.test(els.stage.innerHTML)));
     check("   the list goes away when another task is opened, and no score is kept", (run("goQuestion(1)"), !/reslist/.test(els.stage.innerHTML)) && run("store.exam") === null);
+    { const n = run("QUESTIONS.length"); let okPrev = true, okSelf = true, okThen = true, why = "";
+      for (let i = 1; i < n; i++) {
+        run("wipeSession(-1)"); run("goQuestion(" + i + "); completePrev(QUESTIONS[" + i + "])");
+        const bad = run("QUESTIONS.slice(0, " + i + ").filter(t => t.id !== QUESTIONS[" + i + "].id && !QUESTIONS.some(v => v.id === t.id && isDone(v))).map(taskNo).join(' ')");
+        if (bad) { okPrev = false; why += "from task " + run("taskNo(QUESTIONS[" + i + "])") + ": not complete: " + bad + "\n"; }
+        if (run("isDone(QUESTIONS[" + i + "])")) okSelf = false;
+        if (!run("applySteps(QUESTIONS[" + i + "]), isDone(QUESTIONS[" + i + "])")) { okThen = false; why += "task " + run("taskNo(QUESTIONS[" + i + "])") + " cannot be completed after its predecessors\n"; }
+      }
+      check("Complete previous tasks, from every task in turn, completes every task before it", okPrev, why);
+      check("   it leaves the task itself for the user", okSelf);
+      check("   and the task can then be worked to a full check", okThen, why);
+      run("wipeSession(-1)"); run("goQuestion(1)");
+      check("   the button is on every task but the first", /id='donebtn'>Complete previous tasks</.test(els.stage.innerHTML) && (run("goQuestion(0)"), !/donebtn/.test(els.stage.innerHTML))); }
     run("wipeSession(-1)");
     run("sh.feed('touch /root/sandbox-file')");
     run("setMode('graded')");
@@ -138,7 +151,7 @@ console.log("== graded mode, driven through the page's own interface code agains
     run("startExam()");
     check("starting gives a bare system of its own and a full clock", run("store.exam.left") === 240 * 60000 && !run("!!store.env.fs['/root/sandbox-file']") && blank() && !els.endbtn.hidden && els.timeleft.textContent === "4:00:00");
     check("Jump in does nothing in graded mode, even if it was left on", (run("store.jump = true; goQuestion(5)"), blank()) && run("state.cur") === 5);
-    check("a task page in a running attempt offers no answer, no set-up and no check", (run("checkWork(QUESTIONS[5])"), true) && !/ansbtn|prepbtn|resetbtn|chkbtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
+    check("a task page in a running attempt offers no answer, no set-up and no check", (run("checkWork(QUESTIONS[5]); completePrev(QUESTIONS[5])"), blank()) && !/ansbtn|prepbtn|resetbtn|chkbtn|donebtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
     run("store.jump = false; QUESTIONS.forEach(q => applySteps(q))");
     run("setMode('sandbox')");
     check("switching back returns the sandbox as it was left, untouched by the attempt", run("store.mode") === "sandbox" && run("!!store.env.fs['/root/sandbox-file']") && blank() && els.endbtn.hidden);

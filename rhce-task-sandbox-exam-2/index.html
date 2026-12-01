@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 2 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 2, in a simulated control-node terminal with ad hoc commands, SSH keys and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-KRyLM9NEzeAPQDOFfP+vP/7R/WtohU90O3HN4yerHBM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-vand8SwruYGIRHY+xOC7tZg8lZk8Tb9Wszyz4UVn3DI='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -3438,8 +3438,8 @@ const EXTRA = { Q9: ["roles/sample-mysql"], Q10: ["roles/sample-apache"], Q11: [
 const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of RHCE Cert-Prep Practice Exam 2, in a simulated terminal, with no clock, no score and no grading. Pick any task from the list and work it. Move between tasks whenever you like, in any order, as often as you like.</p>"
   + "<p><b>The environment.</b> The terminal opens as <code>root</code> on the control node <code>initials-ansible</code>, as on a freshly deployed machine: Ansible is not installed and the <code>automation</code> user does not exist until task 1 creates them. From task 2 on you work as <code>automation</code> in <code>/home/automation/plays</code>. The managed nodes are <code>ansible1.lab.yellowtail.tech</code> to <code>ansible4.lab.yellowtail.tech</code>, already listed in <code>/etc/hosts</code>, and the exam server is <code>http://10.1.10.121/</code>. The machine setup at the top of the exam paper (deploying the VMs, static networking, host names, <code>/etc/hosts</code>) and the second disk that task 9 adds to ansible4 are taken as done.</p>"
   + "<p><b>Two accounts.</b> <code>su - automation</code> switches from root to automation, and <code>exit</code> returns. The prompt ends in <code>#</code> for root and <code>$</code> for automation. Root reaches a managed node with the node's root password: add <code>-u root -k</code> to an ad hoc command and type any password you would remember at the prompt. The automation user reaches a node only after its key is installed there, and can use <code>become</code> only after it has been given sudo rights, which is the work of task 2.</p>"
-  + "<p><b>Working one task on its own.</b> There is one terminal, one set of files and one set of managed nodes for the whole sandbox, so a later task finds what an earlier one left. Each task has four buttons:</p>"
-  + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li><li><b>Check my work</b> compares the task as it stands with its requirements and lists which are met and which are not. It gives no score and changes nothing.</li></ul>"
+  + "<p><b>Working one task on its own.</b> There is one terminal, one set of files and one set of managed nodes for the whole sandbox, so a later task finds what an earlier one left. Each task has five buttons:</p>"
+  + "<ul><li><b>Set up what this task needs</b> builds the tasks it depends on, if they are not already in place, and leaves the task itself for you.</li><li><b>Complete previous tasks</b> finishes every task that comes before this one in the list, with the model answers, wherever one is not already complete. Use it to start anywhere, at task 14 for instance, on a system where tasks 1 to 13 are done. It replaces unfinished work in those earlier tasks, so it asks you to press twice.</li><li><b>Reset this task</b> removes the files of this task so that you can do it again.</li><li><b>Reveal answer</b> shows what the answer should be: the commands and the files of one correct solution, in order. It stays hidden until you press it, and <b>Hide answer</b> puts it away again.</li><li><b>Check my work</b> compares the task as it stands with its requirements and lists which are met and which are not. It gives no score and changes nothing.</li></ul>"
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on (the accounts, the keys, the installed packages, the files and the state of the managed nodes) and makes the terminal the exam account in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>chmod</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code>, <code>dnf install</code>, <code>useradd</code>, <code>passwd</code>, <code>su</code>, <code>ssh-keygen</code>, <code>ssh-copy-id</code>, <code>ssh</code>, shell scripts (<code>./script</code> or <code>bash script</code>) and the <code>ansible</code> commands, ad hoc commands included. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook or an ad hoc command, the page parses what you wrote and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, a login that is refused, missing privilege escalation, a package whose repository is not there, and a play recap. The page remembers what your runs did to each managed node, so the order of the tasks matters as it does in the lab. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
@@ -3710,7 +3710,7 @@ function renderTask(i){
   h += "<div class='spec'>" + q.spec + "</div>";
   h += "<div class='helprow'><button class='hbtn' id='prevbtn'>◂ Previous</button>" + (i < QUESTIONS.length - 1 ? "<button class='hbtn' id='nextbtn'>Next ▸</button>" : "") + "</div>";
   if (!g) {
-    h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn' id='chkbtn'>" + (chk ? "Check again" : "Check my work") + "</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
+    h += "<div class='helprow'>" + (pre.length ? "<button class='hbtn' id='prepbtn'>Set up what this task needs</button>" : "") + "" + (i > 0 ? "<button class='hbtn' id='donebtn'>Complete previous tasks</button>" : "") + "<button class='hbtn' id='resetbtn'>Reset this task</button><button class='hbtn' id='chkbtn'>" + (chk ? "Check again" : "Check my work") + "</button><button class='hbtn submit' id='ansbtn'>" + (shown ? "Hide answer" : "Reveal answer") + "</button></div>";
     h += "<div class='keys'>" + builds + "Nothing here is scored. Check my work lists which requirements of this task are met.</div>";
     if (chk) h += resultHtml(chk, "CHECK") + "<div class='keys'>This is the task as it stood when you pressed the button. Press Check again after you change something.</div>";
   } else if (r) {
@@ -3727,6 +3727,7 @@ function renderTask(i){
   const editing = () => { if (store.draft) { flash("Close the editor first: Esc, then :wq or :q!"); return true; } return false; };
   if (gel("prepbtn")) gel("prepbtn").addEventListener("click", () => { if (editing()) return; prepare(q); persistNow(); renderAll(); termSync(true); });
   if (gel("resetbtn")) armed(gel("resetbtn"), "Reset this task", "Press again: removes this task's files", () => { if (editing()) return; state.check = null; resetTask(q); termPrint("sandbox: task " + taskNo(q) + " is reset; its files are removed."); persistNow(); renderAll(); termSync(true); });
+  if (gel("donebtn")) armed(gel("donebtn"), "Complete previous tasks", "Press again: completes every task before " + taskNo(q), () => { if (editing()) return; completePrev(q); persistNow(); renderAll(); termSync(true); });
   if (gel("chkbtn")) gel("chkbtn").addEventListener("click", () => checkWork(q));
   if (gel("ansbtn")) gel("ansbtn").addEventListener("click", () => { store.shown[key] = !shown; persistNow(); renderAll(); if (!shown) { const a = gel("stage").querySelector(".answerbox"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); } });
 }
@@ -3792,6 +3793,20 @@ function finishExam(auto){
 function examScore(){
   const rs = QUESTIONS.map(resultOf);
   return { pct: 100 * rs.reduce((a, r) => a + (r.of ? r.got / r.of : 0), 0) / rs.length, full: rs.filter(r => r.got === r.of).length };
+}
+// Complete previous tasks: replay one correct solution of every task before this one that is not already
+// complete, in order, and leave the terminal where this task is worked. A task with two versions is done once.
+function completePrev(q){
+  if (graded() || store.draft) return;
+  const env = store.env, made = [], seen = {};
+  QUESTIONS.slice(0, QUESTIONS.indexOf(q)).forEach(t => {
+    if (t.id === q.id || seen[t.id]) return; seen[t.id] = 1;
+    if (QUESTIONS.some(v => v.id === t.id && isDone(v))) return;
+    resetTask(t); applySteps(t); made.push(taskNo(t));
+  });
+  state.check = null;
+  termPrint(made.length ? "sandbox: completed task" + (made.length > 1 ? "s " : " ") + made.join(", ") + " with the model answers." : "sandbox: nothing to complete; every task before this one is already complete.");
+  if (q.start !== "root" && env.users[USER] && fsIsDir(env, PROJ) && (env.user !== USER || (env.cwd !== PROJ && env.cwd.indexOf(PROJ + "/") !== 0))) { env.user = USER; env.prev = env.cwd; env.cwd = PROJ; env.su = [{ user: "root", cwd: "/root" }]; termPrint("sandbox: you are " + USER + " in " + PROJ + "."); }
 }
 // Check my work, in sandbox mode: this task against its requirements, as it stands now. No score is kept.
 function checkWork(q){

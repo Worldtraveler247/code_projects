@@ -37,6 +37,19 @@ try { new Function(L[1]); check("the main script parses", true); } catch (e) { c
     check("   on an untouched system it lists every requirement of the task as not met", (run("checkWork(QUESTIONS[0])"), (html().match(/<li class='no'>/g) || []).length === n && !/<li class='ok'>/.test(html())));
     check("   once the task is done it lists every requirement as met", (run("applySteps(QUESTIONS[0]); checkWork(QUESTIONS[0])"), (html().match(/<li class='ok'>/g) || []).length === n && !/<li class='no'>/.test(html())));
     check("   the list goes away when another task is opened", (run("goQuestion(1)"), !/reslist/.test(html())));
+    { const n = run("QUESTIONS.length"); let okPrev = true, okSelf = true, okThen = true, why = "";
+      for (let i = 1; i < n; i++) {
+        run("store = freshStore(); state.cur = -1; state.check = null; bootShell()"); run("goQuestion(" + i + "); completePrev(QUESTIONS[" + i + "])");
+        const bad = run("QUESTIONS.slice(0, " + i + ").filter(t => t.id !== QUESTIONS[" + i + "].id && !QUESTIONS.some(v => v.id === t.id && isDone(v))).map(taskNo).join(' ')");
+        if (bad) { okPrev = false; why += "from task " + run("taskNo(QUESTIONS[" + i + "])") + ": not complete: " + bad + "\n"; }
+        if (run("isDone(QUESTIONS[" + i + "])")) okSelf = false;
+        if (!run("applySteps(QUESTIONS[" + i + "]), isDone(QUESTIONS[" + i + "])")) { okThen = false; why += "task " + run("taskNo(QUESTIONS[" + i + "])") + " cannot be completed after its predecessors\n"; }
+      }
+      check("Complete previous tasks, from every task in turn, completes every task before it", okPrev, why);
+      check("   it leaves the task itself for the user", okSelf);
+      check("   and the task can then be worked to a full check", okThen, why);
+      run("store = freshStore(); state.cur = -1; state.check = null; bootShell()"); run("goQuestion(1)");
+      check("   the button is on every task but the first", /id='donebtn'>Complete previous tasks</.test(els.stage.innerHTML) && (run("goQuestion(0)"), !/donebtn/.test(els.stage.innerHTML))); }
   }
 }
 console.log(fail ? "\n" + fail + " CHECKS FAILED" : "\nALL CHECKS PASSED");
