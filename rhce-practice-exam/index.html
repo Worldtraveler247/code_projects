@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-zoaurB7lFbDfDBbA8BM6pNUaGHsErW9KxXDsxava3rY='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-SDghCQlqteDOr8nDL6GwCxa+FiEX2Nuvt/YabOpIOPM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -136,6 +136,7 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   .answerbox.model{border-color:var(--green)}
   .ansnote{color:var(--dim);font-size:13px;padding:10px 12px;line-height:1.5}
   .answerbox.model .ansnote{color:var(--green);font-weight:600}
+  .ansnote.second{border-top:1px solid var(--line);margin-top:6px}
   .ansfile{border-top:1px solid var(--line2)}
   .anspath{font-family:var(--mono);font-size:12.5px;color:var(--accent);padding:8px 12px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
   .ansfile pre.anscode{margin:0;padding:6px 12px 12px;white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;color:var(--term-fg)}
@@ -461,6 +462,9 @@ const HOSTS = ["servera", "serverb", "serverc", "serverd"];
 const GROUPS = { all: HOSTS.slice(), dev: ["servera"], test: ["serverb"], prod: ["serverb", "serverc"], balancers: ["serverd"], webservers: ["serverb", "serverc"], ungrouped: [] };
 const HOST_IP = { servera: "172.25.250.10", serverb: "172.25.250.11", serverc: "172.25.250.12", serverd: "172.25.250.13" };
 const CONTENT_HOST = "http://content.example.com/", URL_BASE = CONTENT_HOST + "rh294/";
+// The course lab's exam server. It serves the same files, so an answer written in that lab works here unchanged.
+const LAB_HOST = "http://10.1.10.121/";
+const webHost = u => [CONTENT_HOST, LAB_HOST].some(h => String(u).indexOf(h) === 0);
 const REQ_INV = { hosts: HOSTS, groups: GROUPS };
 // The inventory that host patterns and conditions are resolved against: the
 // required one while grading, the candidate's own while a run is simulated.
@@ -760,7 +764,7 @@ function storageChecks(pb){
 function userChecks(role, group, pwvar, hosts, label){
   const find = c => allTasks(D(c, "users.yml")).filter(x => { const a = mod(x.t, ["user"]); return a && new RegExp("item(\\.job|\\[['\"]job['\"]\\])\\s*==\\s*['\"]" + role + "['\"]").test(whenText(x)); });
   return [
-    { msg: "Users with a job description of " + role + " are created from the list, on " + label + " only, as members of the supplementary group " + group, fn: c => find(c).some(x => { const a = mod(x.t, ["user"]); return /item(\.name|\[['"]name['"]\])/.test(String(a.name)) && /\busers\b/.test(String(x.t.loop !== undefined ? x.t.loop : x.t.with_items)) && sameSet(x.hosts, hosts) && resolveList(a.groups, x.t, {}).indexOf(group) >= 0; }) },
+    { msg: "Users with a job description of " + role + " are created from the list, on " + label + " only, as members of the supplementary group " + group, fn: c => find(c).some(x => { const a = mod(x.t, ["user"]); return /item(\.(user)?name|\[['"](user)?name['"]\])/.test(String(a.name)) && /\busers\b/.test(String(x.t.loop !== undefined ? x.t.loop : x.t.with_items)) && sameSet(x.hosts, hosts) && resolveList(a.groups, x.t, {}).indexOf(group) >= 0; }) },
     { msg: "Those accounts get the password from " + pwvar + ", hashed as SHA512", fn: c => find(c).some(x => new RegExp(pwvar + "\\s*\\|\\s*password_hash\\(\\s*['\"]sha512['\"]").test(String(mod(x.t, ["user"]).password))) }
   ];
 }
@@ -769,6 +773,7 @@ const J_FQDN = "(?:ansible_fqdn|ansible_facts(?:\\[['\"]fqdn['\"]\\]|\\.fqdn))";
 // --- the exam ---------------------------------------------------------------------
 // files: what the question is graded on (shown again on the review screen).
 // steps: one correct way to do it, replayed through the shell by the regression test.
+// alt: a second correct way, shown under the first and replayed by the same test.
 const NAVRUN = pb => ({ sh: "ansible-navigator run " + pb + " -m stdout" });
 const EXAM = [
 { id: "Q1", title: "Install and configure Ansible",
@@ -1255,7 +1260,7 @@ collections:
     const txt = (label, re) => ({ msg: "The report is filled in with " + label, fn: c => { D(c, pb); return re.test(c.text(P(pb))); } });
     return [ckShape(pb),
       { msg: "The play runs on all managed nodes", fn: c => allHostsPlay(c, pb) },
-      { msg: "hwreport.empty is downloaded by the playbook and saved as /root/hwreport.txt", fn: c => allTasks(D(c, pb)).some(x => { const a = mod(x.t, ["get_url"]); return a && String(a.url).trim() === URL_BASE + "hwreport.empty" && a.dest === "/root/hwreport.txt"; }) },
+      { msg: "hwreport.empty is downloaded by the playbook and saved as /root/hwreport.txt", fn: c => allTasks(D(c, pb)).some(x => { const a = mod(x.t, ["get_url"]); return a && [URL_BASE, LAB_HOST].indexOf(String(a.url).trim().replace(/hwreport\.empty$/, "")) >= 0 && /hwreport\.empty$/.test(String(a.url).trim()) && a.dest === "/root/hwreport.txt"; }) },
       { msg: "/root/hwreport.txt is then edited in place on the managed node", fn: c => allTasks(D(c, pb)).some(x => { const a = mod(x.t, ["lineinfile", "replace"]); return a && pathOf(a) === "/root/hwreport.txt"; }) },
       txt("the inventory host name", /\binventory_hostname\b/),
       txt("the total memory in MB", /memtotal_mb/),
@@ -1291,6 +1296,42 @@ collections:
           value: "{{ ansible_facts['devices']['vda']['size'] if 'vda' in ansible_facts['devices'] else 'NONE' }}"
         - key: DISK_SIZE_VDB
           value: "{{ ansible_facts['devices']['vdb']['size'] if 'vdb' in ansible_facts['devices'] else 'NONE' }}"
+` }, NAVRUN("hwreport.yml")],
+  alt: [{ sh: "curl http://10.1.10.121/hwreport.empty" }, { vim: "hwreport.yml", text: `---
+- name: Generate a Hardware Report
+  hosts: all
+  become: true
+  tasks:
+    - name: Download hwreport.empty
+      ansible.builtin.get_url:
+        url: http://10.1.10.121/hwreport.empty
+        dest: /root/hwreport.txt
+        force: true
+    - name: Update inventory hostname
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Inventory host name'
+        line: "Inventory host name={{ inventory_hostname }}"
+    - name: Update total memory
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Total memory in MB'
+        line: "Total memory in MB={{ ansible_memtotal_mb }}"
+    - name: Update BIOS version
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^BIOS version'
+        line: "BIOS version={{ ansible_bios_version }}"
+    - name: Update vda size
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Size of disk device vda'
+        line: "Size of disk device vda={{ ansible_devices['vda']['size'] | default('NONE') }}"
+    - name: Update vdb size
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Size of disk device vdb'
+        line: "Size of disk device vdb={{ ansible_devices['vdb']['size'] | default('NONE') }}"
 ` }, NAVRUN("hwreport.yml")] },
 
 { id: "Q14", title: "Create a password vault file",
@@ -1368,6 +1409,44 @@ pw_manager: Imamgr
       when:
         - item.job == 'manager'
         - inventory_hostname in groups['prod']
+` }, { sh: "ansible-navigator run users.yml -m stdout --vault-password-file secret.txt" }],
+  alt: [{ sh: "wget http://content.example.com/rh294/user_list.yml" }, { sh: "cat user_list.yml" }, { vim: "users.yml", text: `---
+- name: Manage Users and Groups
+  hosts: all
+  become: true
+  vars_files:
+    - user_list.yml
+    - locker.yml
+  tasks:
+    - name: Ensure devops group exist
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - devops
+        - opsmgr
+    - name: create users whose job is a developer on dev and test host group
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        uid: "{{ item.uid }}"
+        groups: devops
+        append: true
+        shell: /bin/bash
+        password: "{{ pw_developer | password_hash('sha512') }}"
+        state: present
+      loop: "{{ users }}"
+      when: (item.job == 'developer' and inventory_hostname in groups['dev']) or (item.job == 'developer' and inventory_hostname in groups['test'])
+    - name: create users whose job is manager on prod host group
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        uid: "{{ item.uid }}"
+        groups: opsmgr
+        append: true
+        shell: /bin/bash
+        password: "{{ pw_manager | password_hash('sha512') }}"
+        state: present
+      loop: "{{ users }}"
+      when: item.job == 'manager' and inventory_hostname in groups['prod']
 ` }, { sh: "ansible-navigator run users.yml -m stdout --vault-password-file secret.txt" }] },
 
 { id: "Q16", title: "Rekey an Ansible vault",
@@ -1430,7 +1509,7 @@ function langOf(p){ const b = baseName(p); return /\.ya?ml$/.test(b) ? "yaml" : 
 // --- what the content server and the archives hold -------------------------------
 const REMOTE = {};
 REMOTE[URL_BASE + "hosts.j2"] = { x: "127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4\n::1         localhost localhost.localdomain localhost6 localhost6.localdomain6\n" };
-REMOTE[URL_BASE + "user_list.yml"] = { x: "users:\n  - name: bob\n    job: developer\n  - name: sally\n    job: manager\n  - name: fred\n    job: developer\n" };
+REMOTE[URL_BASE + "user_list.yml"] = { x: "users:\n  - name: bob\n    username: bob\n    uid: 1201\n    job: developer\n  - name: sally\n    username: sally\n    uid: 2201\n    job: manager\n  - name: fred\n    username: fred\n    uid: 1202\n    job: developer\n" };
 REMOTE[URL_BASE + "hwreport.empty"] = { x: "HOST=inventoryhostname\nMEMORY=memory_in_MB\nBIOS=BIOS_version\nDISK_SIZE_VDA=disk_vda_size\nDISK_SIZE_VDB=disk_vdb_size\n" };
 REMOTE[URL_BASE + "sal.yml"] = { x: "---\nsalaries:\n  developer: 4000\n  manager: 6000\n", v: "insecure4sure" };
 REMOTE[URL_BASE + "RPM-GPG-KEY-redhat-release"] = { x: "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n(key body omitted in the practice environment)\n-----END PGP PUBLIC KEY BLOCK-----\n" };
@@ -1523,6 +1602,9 @@ const ROLE_TARS = {
   }
 };
 Object.keys(COLL_TARS).concat(Object.keys(ROLE_TARS)).forEach(f => { REMOTE[URL_BASE + f] = { x: "(binary archive: " + f + ")\n", bin: 1, src: f }; });
+Object.keys(REMOTE).forEach(u => { REMOTE[LAB_HOST + u.slice(URL_BASE.length)] = REMOTE[u]; });
+// The lab's copy of the empty report holds bare labels, which is what the second answer to the hardware report edits.
+REMOTE[LAB_HOST + "hwreport.empty"] = { x: "Inventory host name\nTotal memory in MB\nBIOS version\nSize of disk device vda\nSize of disk device vdb\n" };
 // What the managed nodes look like to a simulated run.
 const NODE_FACTS = { servera: { vgs: { research: 2000 } }, serverb: { vgs: { research: 2000 } }, serverc: { vgs: { research: 1000 } }, serverd: { vgs: {} } };
 const BASE_GROUPS = ["root", "wheel", "users", "adm", "sys", "daemon", "apache", "nobody"];
@@ -1815,7 +1897,7 @@ function execPlays(env, doc, R, out){
           const dev = String(args.dev !== undefined ? args.dev : args.device), m = dev.match(/^\/dev\/(?:mapper\/([\w.+]+)-([\w.+]+)|([\w.+]+)\/([\w.+]+))$/);
           if (m && !/^(sd|vd|nvme|loop)/.test(m[3] || "") && node.lvs[(m[1] || m[3]) + "/" + (m[2] || m[4])] === undefined) return { f: fmsg("Device " + dev + " not found.") };
         }
-        if (short === "group" && !/absent/.test(String(args.state)) && !opts.check) { const g = String(args.name); if (node.groups.indexOf(g) < 0) node.groups.push(g); }
+        if (short === "group" && !/absent/.test(String(args.state)) && !opts.check) resolveList(args.name, t, lvars).filter(g => !/{{/.test(g)).forEach(g => { if (node.groups.indexOf(g) < 0) node.groups.push(g); });
         if (short === "user" && args.groups !== undefined && !/absent/.test(String(args.state))) {
           const gs = resolveList(args.groups, t, lvars).filter(g => !/{{/.test(g));
           const miss = gs.filter(g => BASE_GROUPS.indexOf(g) < 0 && node.groups.indexOf(g) < 0);
@@ -1827,7 +1909,7 @@ function execPlays(env, doc, R, out){
         }
         if (short === "copy" && args.src !== undefined && !truthy(args.remote_src)) { const f = lookupFile(args.src, "files", inh.role); if (f.err) return { f: fmsg(f.err) }; }
         if (short === "include_vars") { const f = lookupFile(args.file !== undefined ? args.file : (args._raw || ""), "vars", inh.role); if (f.err) return { f: fmsg(f.err) }; }
-        if (short === "get_url") { const u = String(args.url).trim(); if (u.indexOf(CONTENT_HOST) === 0 && !REMOTE[u]) return { f: "{\"changed\": false, \"dest\": " + JSON.stringify(String(args.dest)) + ", \"elapsed\": 0, \"msg\": \"Request failed\", \"response\": \"HTTP Error 404: Not Found\", \"status_code\": 404, \"url\": " + JSON.stringify(u) + "}" }; }
+        if (short === "get_url") { const u = String(args.url).trim(); if (webHost(u) && !REMOTE[u]) return { f: "{\"changed\": false, \"dest\": " + JSON.stringify(String(args.dest)) + ", \"elapsed\": 0, \"msg\": \"Request failed\", \"response\": \"HTTP Error 404: Not Found\", \"status_code\": 404, \"url\": " + JSON.stringify(u) + "}" }; }
         if (QUIET_MODS.indexOf(short) >= 0 || rerun || falsy(t.changed_when === undefined ? true : t.changed_when)) return { s: "ok" };
         return { s: "changed" };
       };
@@ -2001,7 +2083,7 @@ function makeShell(env, io){
   function download(url, cb){
     const r = REMOTE[url];
     if (!/^https?:\/\//.test(url)) return cb(null, "unsupported");
-    if (url.indexOf(CONTENT_HOST) !== 0) return cb(null, "resolve");
+    if (!webHost(url)) return cb(null, "resolve");
     cb(r || null, r ? null : "404");
   }
   const CMDS = {
@@ -3131,10 +3213,12 @@ function jumpIn(q){
 }
 function answerHtml(q){
   let h = "<div class='answerbox show model'><div class='ansnote'>Answer: the commands and files of one correct solution, in order, " + (q.id === "Q1" ? "starting in /home/student" : "run from /home/student/ansible") + ". Other correct solutions exist.</div>";
-  q.steps.forEach(s => {
+  const show = s => {
     const cmd = s.vim !== undefined ? "vim " + s.vim : s.sh;
     h += "<div class='ansfile'><div class='anspath'><span>$ " + esc(cmd) + "</span>" + (s.input ? "<span class='opt'>answers to the prompts, in order: " + esc(s.input.join("  ·  ")) + "</span>" : "") + "</div>" + (s.text !== undefined ? "<pre class='anscode'>" + highlightCode(langOf(s.vim !== undefined ? s.vim : (s.sh.match(/\S+\.ya?ml/) || ["x.yml"])[0]), s.text.replace(/\n+$/, "")) + "</pre>" : "") + "</div>";
-  });
+  };
+  q.steps.forEach(show);
+  if (q.alt) { h += "<div class='ansnote second'>A second answer that also passes, written another way.</div>"; q.alt.forEach(show); }
   return h + "</div>";
 }
 function renderNav(){
@@ -3169,6 +3253,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on and puts the terminal in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
+  + "<p><b>Second answers.</b> Tasks 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. The second answers were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
