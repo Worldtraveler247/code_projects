@@ -5026,6 +5026,8 @@ function soFactsFor(h, become){
   const f = {};
   f.ansible_all_ipv4_addresses = [SO_IP[h]];
   f.ansible_architecture = "x86_64";
+  f.ansible_bios_date = "04/01/2014";
+  f.ansible_bios_version = "2.4.1";
   f.ansible_date_time = { date: "2026-11-17", day: "17", epoch: "1763358551", hour: "03", minute: "49", month: "11", second: "11", time: "03:49:11", tz: "JST", tz_offset: "+0900", weekday: "Tuesday", year: "2026" };
   f.ansible_default_ipv4 = { address: SO_IP[h], alias: "ens3", broadcast: "172.25.250.255", gateway: "172.25.250.254", interface: "ens3", macaddress: mac, mtu: 1500, netmask: "255.255.255.0", network: "172.25.250.0", type: "ether" };
   f.ansible_default_ipv6 = {};
