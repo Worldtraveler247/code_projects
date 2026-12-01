@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox — Ungraded, Any Task, In a Terminal</title>
 <meta name="description" content="Ungraded EX294 practice in a simulated control-node terminal: open any of the 16 tasks, work it at your own pace, and move between tasks freely.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-12SHMPaG9bbISOPy/jHu3FxPdcBk28awAiXyYIsdHb4='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-ogqe1Ak6UydOeYHvSuD+x7dvld6G+/V+LHQ90y6OieE='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -144,6 +144,8 @@ try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.
   .ctermbody{flex:1;min-height:0;overflow-y:auto;padding:8px 10px;line-height:1.45;cursor:text;scrollbar-width:thin}
   #termout{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit}
   #termout:empty{display:none}
+  #termout .t-ok{color:#1a7f37}#termout .t-chg{color:#9a6700}#termout .t-skip{color:#0b7285}#termout .t-bad{color:#c01c28}#termout .t-warn{color:#8250df}
+  :root[data-theme="dark"] #termout .t-ok{color:#57e389}:root[data-theme="dark"] #termout .t-chg{color:#f8e45c}:root[data-theme="dark"] #termout .t-skip{color:#5bc8d8}:root[data-theme="dark"] #termout .t-bad{color:#ff7b72}:root[data-theme="dark"] #termout .t-warn{color:#d2a8ff}
   .ctermline{display:flex}
   #termprompt{white-space:pre;flex:none}
   #termin{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font:inherit;padding:0;margin:0;caret-color:var(--caret)}
@@ -2917,9 +2919,35 @@ function bootShell(){
   });
 }
 function termTitle(){ const c = store.env.cwd; return USER + "@" + CTL + ":" + (c === HOME ? "~" : (c.indexOf(HOME + "/") === 0 ? "~" + c.slice(HOME.length) : c)); }
+// --- colour ----------------------------------------------------------------------
+// The scrollback is plain text. It is painted when it is drawn, in the colours Ansible gives its own
+// output: ok green, changed yellow, skipped cyan, failed and unreachable red, warnings purple. A result
+// that runs over several lines keeps its colour to the end; a prompt line always ends it.
+const PROMPT_RE = /^\[[\w.-]+@[\w.-]+ [^\]]*\][#$] /;
+const PAINT = [[/^ok: \[|^[\w.-]+ \| SUCCESS\b/, "ok"], [/^changed: \[|^[\w.-]+ \| CHANGED\b/, "chg"], [/^(skipping|included): \[|^\.\.\.ignoring$/, "skip"],
+  [/^(fatal|failed): \[|^[\w.-]+ \| (FAILED|UNREACHABLE)\b|^ERROR!/, "bad"], [/^\[(DEPRECATION )?WARNING\]/, "warn"]];
+const RECAP = { ok: "ok", changed: "chg", unreachable: "bad", failed: "bad", skipped: "skip", rescued: "ok", ignored: "warn" };
+function paintScroll(lines){
+  const sp = (k, t) => t === "" ? "" : "<span class='t-" + k + "'>" + esc(t) + "</span>";
+  let block = null, kind = null;
+  return lines.map(l => {
+    if (PROMPT_RE.test(l)) { block = null; return esc(l); }
+    const rc = l.match(/^(\S+)(\s*: )(ok=\d+\s+changed=\d+\s+unreachable=\d+\s+failed=\d+.*)$/);
+    if (rc) {
+      const n = {}; rc[3].replace(/(\w+)=(\d+)/g, (m, k, v) => { n[k] = +v; return m; }); block = null;
+      return sp(n.failed || n.unreachable ? "bad" : n.changed ? "chg" : "ok", rc[1]) + esc(rc[2]) + rc[3].replace(/(\w+)=(\d+)/g, (m, k, v) => +v && RECAP[k] ? sp(RECAP[k], m) : m);
+    }
+    if (/^(PLAY|TASK|RUNNING HANDLER)\b.*\*$/.test(l)) { block = null; return esc(l); }
+    for (const pr of PAINT) if (pr[0].test(l)) { kind = pr[1]; block = /\{$/.test(l) ? "brace" : /(>>$|^ERROR!|^\[)/.test(l) ? "open" : null; return sp(kind, l); }
+    if (!block) return esc(l);
+    if (block === "brace" && l === "}") block = null;
+    return sp(kind, l);
+  }).join("\n");
+}
+// --- end colour ------------------------------------------------------------------
 function termSync(focus){
   const o = gel("termout"); if (!o) return;
-  o.textContent = store.scroll.join("\n");
+  o.innerHTML = paintScroll(store.scroll);
   const inp = gel("termin"), pr = gel("termprompt");
   pr.textContent = sh.promptText();
   inp.classList.toggle("secret", !!(sh.pending && sh.pending.secret));
