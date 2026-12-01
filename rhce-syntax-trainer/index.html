@@ -4,295 +4,348 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EX294 Syntax Trainer — Type the Playbook</title>
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-  /* Same desktop as the EX294 Task Sandbox, after the GNOME desktop of a RHEL
-     exam station: a black top bar and one window holding the question list and
-     the question. Two themes. Dark is the default; the header toggle adds
-     body.light and saves the choice in this browser. */
   :root{
-    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-    --sans:Cantarell,"Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  }
-  body{
-    --desk:#1b1b1d; --win:#242424; --bar:#303030; --line:#454545; --line2:#383838;
-    --text:#eeeeec; --dim:#a9a7ad; --accent:#78aeed; --accent-ink:#101010; --sel:#2b3b52;
-    --code-bg:#33333a; --code:#dcb8f5; --box:#1c1c1c;
-    --green:#57e389; --bad:#ff7b63; --amber:#f5c211; --good-bg:#17261c; --bad-bg:#2b1a1a;
-    --cyan:#7fd1c7; --violet:#d2a8ff; --pink:#f29ac0; --blue:#78aeed;
-    --amber-bg:#2a2412; --cyan-bg:#152624; --violet-bg:#241d2e; --pink-bg:#2c1b24; --blue-bg:#19232f;
-    --term-bg:#1e1e1e; --term-fg:#d0cfcc; --term-dim:#8f8d93; --caret:#ffffff;
-    --gutter-bg:#191919; --gutter:#7d7b82; --cur-line:rgba(255,255,255,.06); --cur-col:rgba(255,255,255,.04); --status-bg:#2e2e2e; --status-fg:#d0cfcc;
-    --tk-key:#8ab4f8; --tk-str:#8fd6a0; --tk-com:#8a8a8f; --tk-jinja:#f5c211; --tk-lit:#ff9a8a; --tk-kw:#d2a8ff; --tk-opt:#7fd1c7; --tk-punct:#a9a7ad;
-    --btn:#3a3a3a; --btn-hover:#474747; --selbg:#264f78; --selfg:#ffffff;
-    color-scheme:dark;
-  }
-  body.light{
-    --desk:#d5d0cc; --win:#fafafa; --bar:#ebebeb; --line:#c9c6c2; --line2:#dedcd9;
-    --text:#241f31; --dim:#5e5c64; --accent:#1c71d8; --accent-ink:#fff; --sel:#e1ebf9;
-    --code-bg:#eeedeb; --code:#613583; --box:#ffffff;
-    --green:#1e8a4f; --bad:#c01c28; --amber:#8a5a00; --good-bg:#eef8f1; --bad-bg:#fdf1f1;
-    --cyan:#0b7285; --violet:#813d9c; --pink:#a51d5d; --blue:#1a5fb4;
-    --amber-bg:#fdf6e3; --cyan-bg:#ecf7f8; --violet-bg:#f6f0fa; --pink-bg:#fcf0f5; --blue-bg:#eef4fc;
-    --term-bg:#ffffff; --term-fg:#171421; --term-dim:#6f6c78; --caret:#171421;
-    --gutter-bg:#f3f2f1; --gutter:#8b8892; --cur-line:rgba(0,0,0,.045); --cur-col:rgba(0,0,0,.03); --status-bg:#e6e4e1; --status-fg:#241f31;
-    --tk-key:#1a5fb4; --tk-str:#1e8a4f; --tk-com:#77767b; --tk-jinja:#8a5a00; --tk-lit:#c01c28; --tk-kw:#813d9c; --tk-opt:#0b7285; --tk-punct:#5e5c64;
-    --btn:#e6e4e1; --btn-hover:#d9d6d2; --selbg:#b6d6fe; --selfg:#000000;
-    color-scheme:light;
+    --bg:#000; --panel:#0a0a0a; --panel2:#111; --line:#3a3a3a;
+    --text:#d6d6d6; --dim:#8a8a8a; --red:#ee0000; --green:#3fb950;
+    --amber:#e3b341; --bad:#f85149; --cyan:#39c5cf;
   }
   *{box-sizing:border-box}
-  html,body{height:100%;margin:0}
-  html{background:#1b1b1d}
-  body{background:var(--desk);color:var(--text);font-family:var(--sans);font-size:14.5px;display:flex;flex-direction:column;overflow:hidden}
-  button{font:inherit;color:inherit}
-  code,kbd,pre{font-family:var(--mono)}
-  ::selection{background:var(--selbg);color:var(--selfg)}
-
-  /* top bar: black in both themes, like the GNOME panel */
-  header{flex:none;background:#131313;color:#f2f2f2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);align-items:center;gap:14px;padding:0 12px;min-height:34px;font-size:13.5px;font-weight:600;white-space:nowrap}
-  header .tb-side{display:flex;align-items:center;gap:14px;min-width:0}
-  header .tb-side.right{justify-content:flex-end;gap:8px;min-width:max-content}
-  header .tb-mid{display:flex;align-items:center;gap:16px}
-  header .title{font-weight:600;flex:none}
-  header .title span{font-weight:400;color:#c8c8c8}
-  .pill{font-weight:400;color:#c8c8c8}
-  .pill b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
-  .pill.tb-app{font-family:var(--mono);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
-  .pill.timeup,.pill.timeup b{color:#ff9a8a}
-  .pill.qdone,.pill.qdone b{color:#8ff0a4}
-  button.pill{background:transparent;border:1px solid #4a4a4a;color:#f2f2f2;border-radius:6px;padding:2px 10px;font-size:12.5px;cursor:pointer;line-height:20px}
-  button.pill:hover{background:#2c2c2c}
-  #resetbtn{border-color:#a8473d;color:#ffb4a8}
-
-  /* the two strips under the top bar */
-  #ttybar,#pacebar{flex:none;background:var(--bar);border-bottom:1px solid var(--line);color:var(--dim);padding:4px 14px;font-size:12.5px;line-height:1.5}
-  #ttybar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #pacebar b{color:var(--amber);font-weight:600}
-
-  /* the desktop and its window */
-  main{flex:1;min-height:0;display:flex;justify-content:center;padding:12px}
-  .win{flex:1;max-width:1460px;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--win);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 3px 12px rgba(0,0,0,.22)}
-  .winbar{flex:none;background:var(--bar);border-bottom:1px solid var(--line);height:38px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px;padding:0 44px;position:relative}
-  .winbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .winbar::after{content:"";position:absolute;right:14px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--line)}
-  .winbody{flex:1;min-height:0;display:flex}
-
-  /* question list */
-  nav{flex:none;width:250px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:var(--bar);padding:8px 6px;scrollbar-width:thin}
-  nav h3{margin:4px 8px 8px;font-size:11.5px;letter-spacing:.08em;color:var(--dim);font-weight:700}
-  .qitem{display:block;padding:6px 8px;margin-bottom:1px;border-radius:6px;font-size:13px;color:var(--text);cursor:pointer;line-height:1.3;overflow-wrap:break-word;touch-action:manipulation}
-  .qitem:hover{background:var(--btn-hover)}
-  .qitem.current,.qitem.current:hover{background:var(--accent);color:var(--accent-ink)}
-  .qitem .mk{display:inline-block;width:20px;font-weight:700;color:var(--dim)}
+  html,body{background:var(--bg)}
+  body{margin:0;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:14px}
+  ::selection{background:#264f78;color:#fff}
+  header{background:#0a0a0a;border-bottom:2px solid var(--red);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  header .title{font-weight:700;font-size:16px;letter-spacing:.02em}
+  header .title span{color:var(--red)}
+  .pill{border:1px solid var(--line);padding:3px 10px;font-size:12px;color:var(--dim);background:#000}
+  .pill.qtime b{font-variant-numeric:tabular-nums}
+  .pill.timeup{color:#ff7b72;border-color:#ff7b72}
+  .pill.qdone{color:#3fb950;border-color:#3fb950}
+  #pacebar{background:#0d1117;border-bottom:1px solid var(--line);color:var(--dim);padding:5px 14px;font-size:12.5px}
+  #pacebar b{color:var(--amber)}
+  .pill b{color:var(--text)}
+  .pill.time b{color:var(--amber)}
+  #ttybar{background:#161616;border-bottom:1px solid var(--line);color:var(--amber);padding:5px 14px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main{display:flex;max-width:1460px;margin:0 auto;height:calc(100vh - 110px);height:calc(100dvh - 110px)}
+  nav{width:250px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:12px 8px;height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a3a3a #0d0d0d}
+  nav::-webkit-scrollbar{width:8px}
+  nav::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:4px}
+  nav::-webkit-scrollbar-track{background:#0d0d0d}
+  nav h3{margin:2px 6px 10px;font-size:11px;letter-spacing:.1em;color:var(--dim)}
+  .qitem{padding:7px 8px;margin-bottom:2px;font-size:13px;color:var(--dim);border-left:3px solid transparent;overflow-wrap:break-word}
+  .qitem small{display:block;font-size:11px;color:#5c5c5c;margin-left:18px}
+  .qitem .mk{display:inline-block;width:16px;color:var(--dim)}
+  .qitem.current{background:#1a1a1a;color:#fff;border-left-color:var(--red)}
+  .qitem.current .mk{color:var(--red)}
+  .qitem.done{color:var(--text)}
   .qitem.done .mk{color:var(--green)}
-  .qitem.current .mk{color:inherit}
-  .qitem small{display:block;padding-left:20px;font-size:11.5px;color:var(--dim)}
-  .qitem.current small{color:inherit;opacity:.85}
-  .qitem.locked{opacity:.5}
-  .navnote{color:var(--dim);font-size:12px;line-height:1.5;padding:8px}
-
-  /* question pane */
-  #stage{flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px 28px;scrollbar-width:thin}
-  .crumb{color:var(--dim);font-size:12px;letter-spacing:.03em;margin-bottom:4px}
-  h1{font-size:20px;margin:0 0 10px;font-weight:700}
-  .stepper{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
-  .stepper .slabel{color:var(--dim);font-size:12.5px;margin-right:4px}
-  .schip{border:0;background:var(--btn);color:var(--text);border-radius:6px;padding:3px 10px;font-size:12.5px;cursor:pointer}
-  .schip:hover{background:var(--btn-hover)}
-  .schip.done{color:var(--green);font-weight:600}
-  .schip.current{background:var(--accent);color:var(--accent-ink);font-weight:600}
-  .schip.locked{opacity:.5;cursor:not-allowed}
-  .pbar{height:4px;background:var(--line2);border-radius:2px;overflow:hidden;margin:0 0 14px}
-  .pbar>i{display:block;height:100%;background:var(--accent)}
-  .spec{line-height:1.6;font-size:14.5px;margin:0 0 6px}
-  .spec b{font-weight:700}
-  .spec code,.explain code,.seniorbox code,.prebox code,.undbox code,.mapbox code,.diffbox code,.taskbox code{background:var(--code-bg);color:var(--code);padding:1px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
-  .lockstage{border:1px dashed var(--amber);border-radius:10px;background:var(--amber-bg);padding:26px 22px;text-align:center;line-height:1.8}
-  .lockstage .big{font-size:20px;font-weight:700;color:var(--amber)}
-  .lockstage button{margin-top:10px}
-
-  /* each file or shell is a small terminal window */
-  .fileblock{margin:16px 0 6px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--term-bg);font-family:var(--mono)}
-  .filehead{background:var(--bar);border-bottom:1px solid var(--line);padding:7px 12px;font-size:12.5px;color:var(--dim)}
+  .qitem.locked{opacity:.45}
+  .qitem{cursor:pointer}
+  .qitem:hover{background:#161616}
+  .navnote{color:#5c5c5c;font-size:11.5px;line-height:1.6;padding:8px 6px}
+  section{flex:1;padding:16px 20px;min-width:0;height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain}
+  .crumb{color:var(--dim);font-size:12.5px;margin-bottom:4px}
+  h1{font-size:19px;margin:0 0 4px;color:#fff;font-weight:700}
+  .spec{background:#050505;border:1px solid var(--line);border-left:3px solid var(--cyan);padding:12px 14px;margin:12px 0;line-height:1.65;font-size:13.5px}
+  .spec b{color:#fff}
+  .spec code{background:#1a1a1a;padding:0 5px;color:var(--amber);font-size:12.5px}
+  .fileblock{margin:18px 0 6px}
+  .filehead{background:#0a0a0a;border:1px solid var(--line);border-bottom:none;padding:6px 10px;font-size:12.5px;color:var(--dim)}
   .filehead .prompt{color:var(--green)}
-  .filehead .cmd{color:var(--text)}
-  .filehead .lang{float:right;color:var(--dim)}
-  .vimedit{display:flex;background:var(--term-bg);height:288px}
-  .gutter{margin:0;background:var(--gutter-bg);color:var(--gutter);text-align:right;padding:12px 7px 12px 9px;font-family:inherit;font-size:14px;line-height:21px;overflow:hidden;flex:none;min-width:44px;user-select:none}
+  .filehead .cmd{color:#fff}
+  .filehead .lang{float:right;color:#5c5c5c}
+  .vimedit{display:flex;border:1px solid var(--line);background:#000;height:288px}
+  .gutter{margin:0;background:#070707;color:#8f8f8f;text-align:right;padding:12px 7px 12px 9px;font-size:14px;line-height:21px;overflow:hidden;border-right:1px solid #262626;flex:none;min-width:44px;user-select:none}
   .gutter span{display:block;will-change:transform}
-  .gutter .gnum{display:block}
-  .gutter .gnum.cur{color:var(--term-fg);font-weight:700}
   .editwrap{position:relative;flex:1;overflow:hidden}
   .hl{position:absolute;inset:0;pointer-events:none;z-index:0}
-  .hl-line{position:absolute;left:0;right:0;background:var(--cur-line)}
-  .hl-col{position:absolute;top:0;bottom:0;background:var(--cur-col)}
-  .syntax{position:absolute;top:0;left:0;width:max-content;min-width:100%;min-height:100%;margin:0;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;white-space:pre;pointer-events:none;color:var(--term-fg)}
-  textarea{position:relative;z-index:1;width:100%;height:100%;background:transparent;color:transparent;border:none;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;resize:none;tab-size:2;outline:none;white-space:pre;overflow:auto;caret-color:var(--caret)}
-  textarea::placeholder{color:var(--term-dim);opacity:.75}
+  .hl-line{position:absolute;left:0;right:0;background:rgba(255,255,255,.055)}
+  .hl-col{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.04)}
+  .syntax{position:absolute;top:0;left:0;width:max-content;min-width:100%;min-height:100%;margin:0;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;white-space:pre;pointer-events:none}
+  textarea::placeholder{color:#4d4d4d}
+  .tk-key{color:#79c0ff}.tk-colon{color:#ff7b72;font-weight:700}.tk-str{color:#e5c07b}.tk-jinja{color:#c792ea}
+  .tk-num{color:#d19a66}.tk-bool{color:#56b6c2}.tk-com{color:#6a737d;font-style:italic}.tk-dash{color:#ff7b72}
+  .tk-doc{color:#ff7b72}.tk-cmd{color:#61afef}.tk-mod{color:#c792ea}.tk-flag{color:#d19a66}.tk-kw{color:#c792ea}.tk-opt{color:#56b6c2}
+  textarea{position:relative;z-index:1;width:100%;height:100%;background:transparent;color:transparent;border:none;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;resize:none;tab-size:2;outline:none;white-space:pre;overflow:auto;caret-color:#fff}
+  .statusline{background:#1c1c1c;color:#cfcfcf;border:1px solid var(--line);border-top:none;padding:3px 10px;font-size:12px;display:flex;justify-content:space-between;gap:12px}
+  .statusline .mode{color:var(--amber);font-weight:700}
+  .statusline .pos{color:var(--amber)}
+  .cmdinput{position:static;width:100%;height:52px;background:#000;color:#e8e8e8;border:1px solid var(--line);border-top:none;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;resize:none;outline:none;white-space:pre;overflow-x:auto;overflow-y:hidden}
   textarea.pwmask{-webkit-text-security:disc}
-  .tk-key,.tk-cmd{color:var(--tk-key)}.tk-str{color:var(--tk-str)}.tk-com,.tk-doc{color:var(--tk-com)}.tk-com{font-style:italic}.tk-jinja{color:var(--tk-jinja)}
-  .tk-bool,.tk-num,.tk-flag{color:var(--tk-lit)}.tk-kw,.tk-mod{color:var(--tk-kw)}.tk-opt{color:var(--tk-opt)}.tk-dash,.tk-colon{color:var(--tk-punct)}
-  .statusline{background:var(--status-bg);color:var(--status-fg);padding:4px 10px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-  .statusline .mode{font-weight:700;white-space:nowrap}
-  .statusline .pos{white-space:nowrap}
-  .cmdinput{position:static;display:block;width:100%;height:52px;background:var(--term-bg);color:var(--term-fg);border:none;padding:12px 14px;font-family:inherit;font-size:14px;line-height:21px;resize:none;outline:none;white-space:pre;overflow-x:auto;overflow-y:hidden}
-  .term{background:var(--term-bg);border-bottom:1px solid var(--line2);max-height:240px;overflow-y:auto;padding:8px 12px;font-size:13px;line-height:1.5;color:var(--term-fg);white-space:pre-wrap;word-break:break-word;scrollbar-width:thin}
-  .term:empty{display:none}
-  .tline{min-height:1.5em}
-  .term .tp{color:var(--green)}
-  .term .tc{color:var(--term-fg);font-weight:600}
-  .term .terr,.term .cbad{color:var(--bad)}
-  .term .cok{color:var(--green)}
-  .term .cchg{color:var(--amber)}
-  .term .cskip{color:var(--cyan)}
-  .tablist{display:none;background:var(--gutter-bg);border-top:1px solid var(--line2);color:var(--amber);padding:6px 14px;font-size:12.5px;white-space:pre-wrap;line-height:1.8}
-  .tablist.show{display:block}
-  .shelltabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:16px 0 0}
-  .stab{background:var(--btn);border:1px solid transparent;color:var(--dim);padding:4px 12px;font-size:12.5px;cursor:pointer;border-radius:6px}
-  .stab:hover{background:var(--btn-hover);color:var(--text)}
-  .stab.on{color:var(--text);border-color:var(--accent);font-weight:600}
-  .stab.add{background:transparent;border:1px dashed var(--line);color:var(--accent)}
-  .stab .sx{color:var(--bad);font-weight:700;margin-left:4px}
-  .shellnote{color:var(--dim);font-size:12px}
+  .shelltabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+  .stab{background:#161b22;border:1px solid var(--line);color:var(--dim);padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;border-radius:4px}
+  .stab:hover{border-color:var(--amber);color:var(--amber)}
+  .stab.on{color:#fff;border-color:var(--amber)}
+  .stab.add{color:var(--amber);border-style:dashed}
+  .stab .sx{color:#ff7b72;font-weight:700;margin-left:4px}
+  .shellnote{color:#5c5c5c;font-size:11.5px}
   .shellpanes{display:flex;gap:10px;align-items:flex-start}
   .shellpane{flex:1 1 0;min-width:0}
   .shellpanes .fileblock{margin:6px 0}
-
-  /* buttons and the panels they open */
-  .keys{color:var(--dim);font-size:13px;line-height:1.6;margin:10px 0}
-  .keys b{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--text)}
-  .keys .n{color:var(--text);font-weight:700}
-  .helprow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
-  .hbtn{background:var(--btn);border:0;color:var(--text);padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;border-radius:6px;text-decoration:none;display:inline-block;touch-action:manipulation}
-  .hbtn:hover{background:var(--btn-hover)}
-  #checkbtn{background:var(--accent);color:var(--accent-ink)}
-  #checkbtn:hover{filter:brightness(1.08)}
-  .hbtn.qreset{color:var(--bad)}
-  .hbtn.qreset.armed{background:var(--bad);color:#fff}
-  .hintbox,.audiobox,.answerbox,.seniorbox,.prebox,.undbox,.mapbox,.diffbox,.taskbox{display:none;border:1px solid var(--line);border-radius:8px;margin:0 0 12px;background:var(--box)}
-  .hintbox.show,.audiobox.show,.answerbox.show,.seniorbox.show,.prebox.show,.undbox.show,.mapbox.show,.diffbox.show,.taskbox.show{display:block}
-  .hintbox,.audiobox,.seniorbox,.prebox,.undbox,.mapbox,.diffbox,.taskbox{padding:12px 14px;line-height:1.6;font-size:14px}
-  .seniorbox p,.prebox p,.undbox p,.mapbox p,.diffbox p,.taskbox p{margin:0 0 9px}
-  .seniorlabel,.prelabel,.undlabel,.maplabel,.difflabel,.tasklabel{display:inline-block;font-weight:700;color:var(--win);border-radius:4px;padding:1px 9px;margin-bottom:10px;font-size:12.5px;letter-spacing:.02em}
-  .seniorhead,.prehead,.undhead{font-weight:700;margin:12px 0 4px}
-  .hintbox{border-style:dashed;border-color:var(--amber);background:var(--amber-bg)}
-  .audiobox{border-color:var(--cyan);background:var(--cyan-bg)}
-  .audiobox .atitle{color:var(--cyan);font-size:13px;font-weight:600;margin-bottom:8px}
+  .term{background:#060a07;border:1px solid var(--line);border-top:none;max-height:240px;overflow-y:auto;padding:8px 12px;font-size:12.5px;line-height:1.6;color:#a9bfa5;white-space:pre-wrap;word-break:break-word}
+  .term:empty{display:none}
+  .tline{min-height:1.55em}
+  .term .tp{color:var(--green)}
+  .term .tc{color:#fff}
+  .term .terr{color:#e07a5f}
+  .term .cok{color:#5fb760}
+  .term .cchg{color:#e3b341}
+  .term .cskip{color:#39c5cf}
+  .term .cbad{color:#e07a5f}
+  .tablist{display:none;background:#050505;border:1px solid var(--line);border-top:none;color:var(--amber);padding:6px 14px;font-size:12.5px;white-space:pre-wrap;line-height:1.8}
+  .tablist.show{display:block}
+  .helprow{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 12px}
+  .hbtn,.qitem{touch-action:manipulation}
+  .hbtn{background:#161b22;border:1px solid var(--line);color:var(--ink);padding:8px 14px;font:inherit;font-size:13px;cursor:pointer;border-radius:4px}
+  .hbtn:hover{border-color:var(--amber);color:var(--amber)}
+  .hintbox{display:none;border:1px dashed var(--amber);background:#1d1a12;color:#f2e3b3;padding:12px 14px;margin:0 0 12px;line-height:1.6;font-size:14px}
+  .hintbox.show{display:block}
+  .audiobox{display:none;border:1px solid var(--cyan);background:#08181a;padding:12px 14px;margin:0 0 12px}
+  .audiobox.show{display:block}
+  .audiobox .atitle{color:var(--cyan);font-size:13px;margin-bottom:8px}
   .audiobox audio{width:100%}
   .audiobox video{width:100%;border-radius:6px;background:#000}
-  .seniorbox{border-color:var(--amber);background:var(--amber-bg)}
-  .seniorlabel{background:var(--amber)}
-  .prebox{border-color:var(--cyan);background:var(--cyan-bg)}
-  .prelabel{background:var(--cyan)}
-  .undbox{border-color:var(--green);background:var(--good-bg)}
-  .undlabel{background:var(--green)}
-  .mapbox{border-color:var(--violet);background:var(--violet-bg)}
-  .maplabel{background:var(--violet)}
-  .mapbox .maptab{border-collapse:collapse;width:100%;margin:8px 0 2px;font-size:13.5px}
-  .mapbox .maptab th,.mapbox .maptab td{border-bottom:1px solid var(--line2);padding:6px 8px;text-align:left;vertical-align:top}
-  .mapbox .maptab th{color:var(--dim);font-weight:600;border-bottom-color:var(--line)}
-  .diffbox{border-color:var(--pink);background:var(--pink-bg)}
-  .difflabel{background:var(--pink)}
-  .taskbox{border-color:var(--blue);background:var(--blue-bg)}
-  .tasklabel{background:var(--blue)}
-  .answerbox{border-color:var(--bad);overflow:hidden}
-  .ansfile+.ansfile{border-top:1px solid var(--line2)}
-  .anspath{font-family:var(--mono);font-size:12.5px;color:var(--accent);padding:8px 12px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .copybtn{background:var(--btn);border:0;color:var(--text);border-radius:6px;padding:3px 10px;font-family:var(--sans);font-size:12px;cursor:pointer;margin-left:12px;flex:none}
-  .copybtn:hover{background:var(--btn-hover)}
-  .ansfile pre{margin:0;padding:6px 12px 12px;color:var(--term-fg);white-space:pre-wrap;font-size:13px;line-height:1.55}
+  #modebtn{cursor:pointer;color:var(--amber);border-color:var(--amber);font:inherit}
+  #modebtn:hover{background:#1d1a12}
+  #resetbtn{cursor:pointer;color:#ff7b72;border-color:#ff7b72;font:inherit}
+  #resetbtn:hover{background:#221418}
+  #themebtn{cursor:pointer;color:var(--amber);border-color:var(--amber);font:inherit}
+  #themebtn:hover{background:#1d1a12}
+  .stepper{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+  .stepper .slabel{color:var(--dim);font-size:12px;margin-right:4px}
+  .schip{border:1px solid var(--line);background:#000;color:var(--dim);padding:3px 9px;font-size:12px;cursor:pointer}
+  .schip.done{color:var(--green);border-color:var(--green)}
+  .schip.current{color:#fff;border-color:var(--red);background:#1a1a1a}
+  .schip.locked{opacity:.45;cursor:not-allowed}
+  .pbar{height:4px;background:#1a1a1a;margin:0 0 14px}
+  .pbar>i{display:block;height:100%;background:var(--green)}
+  .lockstage{border:1px dashed var(--amber);background:#14110a;padding:26px 22px;text-align:center;line-height:1.8}
+  .lockstage .big{font-size:20px;color:var(--amber)}
+  .lockstage button{margin-top:10px}
+  .answerbox{display:none;border:1px solid #f85149;background:#160d0d;margin:0 0 12px}
+  .answerbox.show{display:block}
+  .anspath{color:var(--amber);font-size:12.5px;padding:8px 12px 0;display:flex;justify-content:space-between;align-items:center}
+  .copybtn{background:#21262d;border:1px solid #444c56;color:#e8e8e8;border-radius:6px;padding:2px 10px;font-size:12px;cursor:pointer;margin-left:12px;flex:none}
+  .copybtn:hover{border-color:var(--amber);color:var(--amber)}
+  .ansfile pre{margin:0;padding:6px 12px 12px;color:#e8e8e8;white-space:pre-wrap;font-size:13.5px;line-height:1.55}
   .answrap{display:flex;align-items:flex-start}
-  .ansfile pre.ansgut{padding:6px 8px 12px 12px;color:var(--gutter);text-align:right;border-right:1px solid var(--line2);user-select:none;flex:none;min-width:34px}
+  .ansfile pre.ansgut{padding:6px 8px 12px 12px;color:#9a9a9a;text-align:right;border-right:1px solid #3a3a3a;user-select:none;flex:none;min-width:34px}
   .ansfile pre.anscode{flex:1;overflow-x:auto;white-space:pre}
-  .ansnote{color:var(--dim);font-size:13px;padding:10px 12px;line-height:1.5;border-top:1px solid var(--line2)}
-  .feedback{display:none;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:14px 0;font-size:14px;line-height:1.55}
+  .gutter .gnum{display:block}
+  .gutter .gnum.cur{color:var(--amber);font-weight:700}
+  .ansnote{color:var(--dim);font-size:12.5px;padding:8px 12px;border-top:1px solid var(--line)}
+  .keys{color:var(--dim);font-size:12.5px;margin:10px 0;line-height:1.7}
+  .keys b{color:var(--amber);font-weight:400}
+  .keys .n{color:#fff}
+  .hbtn.qreset{color:#ff7b72;border-color:#5a2b31}
+  .hbtn.qreset:hover{background:#221418;color:#ff7b72;border-color:#ff7b72}
+  .hbtn.qreset.armed{background:#3a1d22;color:#fff;border-color:#ff7b72}
+  .feedback{border:1px solid var(--line);padding:11px 14px;margin:12px 0;font-size:13.5px;line-height:1.65;display:none;background:#050505}
   .feedback.show{display:block}
-  .feedback.good{border-color:var(--green);background:var(--good-bg)}
-  .feedback.bad{border-color:var(--bad);background:var(--bad-bg)}
+  .feedback.bad{border-color:var(--bad);color:#f0c8c8}
+  .feedback.good{border-color:var(--green);color:#c8f0d0}
   .feedback ul{margin:6px 0 2px;padding-left:20px}
-  .explain{display:none;background:var(--box);border:1px solid var(--green);border-radius:8px;padding:14px 16px;margin:16px 0;line-height:1.65;font-size:14px}
+  .explain{display:none;background:#050505;border:1px solid var(--green);padding:14px 16px;margin:16px 0;line-height:1.7;font-size:13.5px}
   .explain.show{display:block}
   .explain h2{margin:0 0 8px;font-size:16px;color:var(--green)}
-  .explain h4{margin:13px 0 3px;font-size:14px}
-  .explain .tie{background:var(--amber-bg);border-left:3px solid var(--amber);border-radius:0 6px 6px 0;padding:9px 12px;margin-top:12px}
-  .explain .nextline{margin-top:14px;color:var(--amber);font-weight:600}
-
-  /* the finish card and the footer */
-  .finish{display:none;flex:none;width:calc(100% - 24px);max-width:900px;margin:4px auto 16px;background:var(--win);border:1px solid var(--green);border-radius:10px;padding:22px;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,.22)}
+  .explain h4{margin:13px 0 3px;color:#fff}
+  .explain code{background:#1a1a1a;padding:0 5px;color:var(--amber);font-size:12.5px}
+  .explain .tie{background:#0d0d0d;border-left:3px solid var(--amber);padding:9px 12px;margin-top:12px}
+  .explain .nextline{margin-top:14px;color:var(--amber)}
+  .seniorbox{display:none;border:1px solid var(--amber);background:#0d0b06;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .seniorbox.show{display:block}
+  .seniorbox .seniorlabel{display:inline-block;font-weight:bold;color:#000;background:var(--amber);padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .seniorbox .seniorhead{font-weight:bold;color:#fff;margin:12px 0 4px}
+  .seniorbox p{margin:0 0 9px}
+  .seniorbox code{background:#1a1a1a;padding:0 5px;color:var(--amber);font-size:12.5px}
+  .prebox{display:none;border:1px solid var(--cyan);background:#061011;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .prebox.show{display:block}
+  .prebox .prelabel{display:inline-block;font-weight:bold;color:#000;background:var(--cyan);padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .prebox .prehead{font-weight:bold;color:#fff;margin:12px 0 4px}
+  .prebox p{margin:0 0 9px}
+  .prebox code{background:#1a1a1a;padding:0 5px;color:var(--cyan);font-size:12.5px}
+  .undbox{display:none;border:1px solid var(--green);background:#06110a;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .undbox.show{display:block}
+  .undbox .undlabel{display:inline-block;font-weight:bold;color:#000;background:var(--green);padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .undbox .undhead{font-weight:bold;color:#fff;margin:12px 0 4px}
+  .undbox p{margin:0 0 9px}
+  .undbox code{background:#1a1a1a;padding:0 5px;color:var(--green);font-size:12.5px}
+  .mapbox{display:none;border:1px solid #a678e0;background:#0e0a14;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .mapbox.show{display:block}
+  .mapbox .maplabel{display:inline-block;font-weight:bold;color:#000;background:#a678e0;padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .mapbox p{margin:0 0 9px}
+  .mapbox code{background:#1a1a1a;padding:0 5px;color:#cdb2f2;font-size:12.5px}
+  .mapbox .maptab{border-collapse:collapse;width:100%;margin:8px 0 2px;font-size:13px}
+  .mapbox .maptab th,.mapbox .maptab td{border:1px solid #3a3348;padding:5px 8px;text-align:left;vertical-align:top}
+  .mapbox .maptab th{color:#fff;background:#1c1528}
+  .diffbox{display:none;border:1px solid #e06c9f;background:#140a10;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .diffbox.show{display:block}
+  .diffbox .difflabel{display:inline-block;font-weight:bold;color:#000;background:#e06c9f;padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .diffbox p{margin:0 0 9px}
+  .diffbox code{background:#1a1a1a;padding:0 5px;color:#f2b2d2;font-size:12.5px}
+  .taskbox{display:none;border:1px solid #5b8de0;background:#0a0f16;padding:14px 16px;margin:0 0 12px;line-height:1.7;font-size:13.5px}
+  .taskbox.show{display:block}
+  .taskbox .tasklabel{display:inline-block;font-weight:bold;color:#000;background:#5b8de0;padding:2px 10px;margin-bottom:10px;font-size:12.5px;letter-spacing:.4px}
+  .taskbox p{margin:0 0 9px}
+  .taskbox code{background:#1a1a1a;padding:0 5px;color:#a9c6f5;font-size:12.5px}
+  .finish{display:none;background:#050505;border:1px solid var(--green);padding:20px;text-align:center;margin:20px auto;max-width:900px}
   .finish.show{display:block}
-  .finish .big{font-size:24px;font-weight:800;letter-spacing:.04em;margin-bottom:6px;color:var(--green)}
-  body:has(.finish.show){overflow:auto;height:auto;min-height:100%}
-  body:has(.finish.show) main{flex:none;height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:420px}
-  footer{flex:none;background:var(--bar);border-top:1px solid var(--line);color:var(--dim);font-size:11.5px;line-height:1.45;text-align:center;padding:4px 12px 5px}
-
-  @media (max-width:1180px){
-    header{display:flex;flex-wrap:wrap;padding:6px 10px;gap:6px 14px}
-    header .tb-side,header .tb-mid{flex-wrap:wrap}
-    header .tb-side.right{min-width:0;justify-content:flex-start}
-  }
+  .finish .big{font-size:24px;margin-bottom:6px;color:var(--green)}
+  footer{color:#5c5c5c;font-size:11.5px;text-align:center;padding:12px}
   @media (max-width:700px){
-    body{overflow:auto;height:auto;min-height:100%}
-    main{flex:none;padding:8px}
-    .winbody{flex-direction:column}
-    nav{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:36vh}
-    #stage{padding:14px 12px 22px}
+    main{flex-direction:column}
+    nav{width:100%;border-right:none;border-bottom:1px solid var(--line);height:auto;max-height:36vh}
+    section{height:auto}
     textarea,.syntax,.cmdinput{font-size:16px}
     .gutter{font-size:16px}
     .vimedit{height:240px}
     .shellpanes{flex-direction:column}
-    .shellpane{flex:none;width:100%}
+    .shellpane{width:100%}
     .qitem{padding:10px 8px}
     .keys{display:none}
     h1{font-size:17px}
   }
   @media (max-height:500px){
-    body{overflow:auto;height:auto;min-height:100%}
     #ttybar{display:none}
-    main{flex:none;height:calc(100vh - 46px);height:calc(100dvh - 46px);padding:6px}
-    .winbar{height:28px}
-    .winbar::after{top:8px}
-    nav{width:208px}
+    main{height:calc(100vh - 54px);height:calc(100dvh - 54px)}
+    header{padding:4px 10px}
+    nav{width:208px;padding:8px 6px}
     .navnote{display:none}
-    #stage{padding:10px 12px}
+    section{padding:10px 12px}
     .vimedit{height:180px}
-    h1{font-size:16px;margin-bottom:4px}
+    .spec{margin:8px 0;padding:8px 10px}
+    h1{font-size:16px;margin-bottom:2px}
     .keys{display:none}
   }
+  /* ===== Light ("white") theme: toggled from the header, saved in this browser. Dark stays the default. ===== */
+  body.light{
+    --bg:#ffffff; --panel:#f6f6f4; --panel2:#eeeeea; --line:#c8c8c2;
+    --text:#1c1c1c; --dim:#5f5f5a; --red:#d40000; --green:#1a7f37;
+    --amber:#8a5d00; --bad:#cf222e; --cyan:#0a6d7c;
+  }
+  body.light ::selection{background:#b6d6fe;color:#000}
+  body.light header{background:#ffffff}
+  body.light .pill{background:#ffffff}
+  body.light .pill.timeup{color:#cf222e;border-color:#cf222e}
+  body.light .pill.qdone{color:#1a7f37;border-color:#1a7f37}
+  body.light #pacebar{background:#f6f8fa}
+  body.light #ttybar{background:#f0f0ec}
+  body.light nav{scrollbar-color:#c8c8c2 #f0f0ec}
+  body.light nav::-webkit-scrollbar-thumb{background:#c8c8c2}
+  body.light nav::-webkit-scrollbar-track{background:#f0f0ec}
+  body.light .qitem small{color:#8a8a84}
+  body.light .qitem.current{background:#e8e8e4;color:#000}
+  body.light .qitem:hover{background:#eeeeea}
+  body.light .navnote{color:#8a8a84}
+  body.light h1{color:#000}
+  body.light .spec{background:#fdfdfa}
+  body.light .spec b{color:#000}
+  body.light .spec code{background:#eeeeea}
+  body.light .filehead{background:#f6f6f4}
+  body.light .filehead .cmd{color:#000}
+  body.light .filehead .lang{color:#8a8a84}
+  body.light .vimedit{background:#ffffff}
+  body.light .gutter{background:#fafaf8;color:#6a6a64;border-right-color:#e2e2dc}
+  body.light .hl-line{background:rgba(0,0,0,.05)}
+  body.light .hl-col{background:rgba(0,0,0,.035)}
+  body.light textarea::placeholder{color:#a8a8a2}
+  body.light textarea{caret-color:#000}
+  body.light .tk-key{color:#0550ae}
+  body.light .tk-colon{color:#cf222e}
+  body.light .tk-str{color:#0a3069}
+  body.light .tk-jinja{color:#8250df}
+  body.light .tk-num{color:#0550ae}
+  body.light .tk-bool{color:#0550ae}
+  body.light .tk-com{color:#6e7781}
+  body.light .tk-dash{color:#cf222e}
+  body.light .tk-doc{color:#cf222e}
+  body.light .tk-cmd{color:#0550ae}
+  body.light .tk-mod{color:#8250df}
+  body.light .tk-flag{color:#0550ae}
+  body.light .tk-kw{color:#cf222e}
+  body.light .tk-opt{color:#0550ae}
+  body.light .statusline{background:#f0f0ec;color:#222222}
+  body.light .cmdinput{background:#ffffff;color:#111111}
+  body.light .stab{background:#f6f6f4}
+  body.light .stab.on{color:#000}
+  body.light .term{background:#fdfdfa;color:#22331f}
+  body.light .term .tc{color:#000}
+  body.light .term .terr{color:#b02a1e}
+  body.light .term .cbad{color:#b02a1e}
+  body.light .term .cok{color:#1a7f37}
+  body.light .term .cchg{color:#9a6a00}
+  body.light .term .cskip{color:#0a7ea4}
+  body.light .tablist{background:#fdfdfa}
+  body.light .hbtn{background:#f6f6f4}
+  body.light .hintbox{background:#fff8e1;color:#6b5510}
+  body.light .audiobox{background:#eef7f8}
+  body.light #modebtn:hover{background:#fff3d6}
+  body.light #themebtn:hover{background:#fff3d6}
+  body.light #resetbtn:hover{background:#fdecec}
+  body.light .schip{background:#ffffff}
+  body.light .schip.current{background:#e8e8e4;color:#000}
+  body.light .pbar{background:#e5e5e0}
+  body.light .lockstage{background:#fff8e1}
+  body.light .answerbox{background:#fdf1f1}
+  body.light .ansfile pre{color:#1c1c1c}
+  body.light .ansfile pre.ansgut{color:#8a8a84;border-right-color:#dddddd}
+  body.light .copybtn{background:#f0f0ec;color:#222222}
+  body.light .feedback{background:#fdfdfa}
+  body.light .feedback.bad{color:#7a1f1f}
+  body.light .feedback.good{color:#14532d}
+  body.light .explain{background:#fdfdfa}
+  body.light .explain h4{color:#000}
+  body.light .explain code{background:#eeeeea}
+  body.light .explain .tie{background:#f6f6f4}
+  body.light .seniorbox{background:#fffaf0}
+  body.light .seniorbox .seniorhead{color:#000}
+  body.light .seniorbox code{background:#f3e9d2}
+  body.light .prebox{background:#f0fbfc}
+  body.light .prebox .prehead{color:#000}
+  body.light .prebox code{background:#dff2f4}
+  body.light .undbox{background:#f2fbf4}
+  body.light .undbox .undhead{color:#000}
+  body.light .undbox code{background:#e2f3e7}
+  body.light .mapbox{background:#f7f2fc}
+  body.light .mapbox code{background:#ece1fa;color:#5b21a8}
+  body.light .mapbox .maptab th,body.light .mapbox .maptab td{border-color:#cfc4e3}
+  body.light .mapbox .maptab th{color:#000;background:#ece4f7}
+  body.light .diffbox{background:#fdf2f7}
+  body.light .diffbox code{background:#fbe4ef;color:#9d1c5c}
+  body.light .taskbox{background:#f2f6fd}
+  body.light .taskbox code{background:#e1ebfb;color:#1d4fa1}
+  body.light .finish{background:#fdfdfa}
+  body.light footer{color:#8a8a84}
+  body.light .keys .n{color:#000}
+  body.light .hbtn.qreset.armed{background:#f8d7da;color:#7a1f1f}
 </style>
 </head>
 <body>
 <script>try{if(localStorage.getItem("rhce-theme")==="light")document.body.classList.add("light")}catch(e){}</script>
 <header>
-  <div class="tb-side"><span class="title">EX294 <span>SYNTAX TRAINER</span></span><span class="pill tb-app">[student@controller ~/ansible]$</span></div>
-  <div class="tb-mid"><span class="pill time">exam clock: <b id="clock">00:00</b> / 240:00</span><span class="pill qtime">⏱ <b id="qtimer">9:00</b> this question</span></div>
-  <div class="tb-side right">
-    <span class="pill">passed: <b id="score">0 / 9</b></span>
-    <button class="pill" id="modebtn" title="Guided: inside each question, a step unlocks when the step before it passes. Practice: everything open, jump anywhere.">mode: GUIDED</button>
-    <button class="pill" id="resetbtn" title="Reset the whole game: every passed step goes back to not-done, all green clears, and you start again from the top.">↺ reset</button>
-    <button class="pill" id="themebtn" title="Switch the whole trainer between the original dark theme and a light white theme. Your choice is saved in this browser.">theme: DARK</button>
-  </div>
+  <div class="title">EX294 <span>SYNTAX TRAINER</span></div>
+  <div class="pill">[student@controller ~/ansible]$</div>
+  <div class="pill time">exam clock: <b id="clock">00:00</b> / 240:00</div>
+  <div class="pill qtime">⏱ <b id="qtimer">9:00</b> this question</div>
+  <div class="pill">passed: <b id="score">0 / 9</b></div>
+  <button class="pill" id="modebtn" title="Guided: inside each question, a step unlocks when the step before it passes. Practice: everything open, jump anywhere.">mode: GUIDED</button>
+  <button class="pill" id="resetbtn" title="Reset the whole game: every passed step goes back to not-done, all green clears, and you start again from the top.">↺ reset</button>
+  <button class="pill" id="themebtn" title="Switch the whole trainer between the original dark theme and a light white theme. Your choice is saved in this browser.">theme: DARK</button>
 </header>
 <div id="ttybar">Guided mode walks each question in order — pass a step to unlock the next one inside that question. Questions themselves stay open: start any question from the list. Flip the mode toggle up top to Practice if you want to jump anywhere. Your passes are saved in this browser. &nbsp;[Ctrl+Enter or F2] check &nbsp;[Alt+↑/↓] switch file &nbsp;[Alt+→] next &nbsp;[Alt+←] previous &nbsp;::&nbsp; grading follows the real system — any valid syntax that produces the required result passes</div>
 <div id="pacebar"><b>Real EX294 pace (240 min): 240 ÷ 16 = 15 minutes per question exactly.</b> This trainer trains you faster: your Practice Exam 1 budget is 150 minutes (~9:22 per question), so the ⏱ timer in the header counts down from <b>9:00 per question</b> — it runs across every step of the question you are in, freezes when the question is fully passed, and resets to 9:00 when you move to the next question.</div>
 <main>
-  <div class="win">
-    <div class="winbar"><span>EX294 Syntax Trainer — Type the Playbook</span></div>
-    <div class="winbody">
-      <nav>
-        <h3>EXAM QUESTIONS</h3>
-        <div id="qlist"></div>
-        <p class="navnote">Each question is a chain: inside it, steps unlock in order as you pass them (Guided mode). Questions themselves are all open — start any question here. Practice mode (toggle in the header) unlocks every step for free drilling. Passes persist in this browser; use the reset link below to start clean. Q0 sets up your editor first; every editor after that behaves exactly like the .vimrc you wrote: 2-space indents, auto-indent, line numbers, cursor line + column lit.<br><br><a href="#" id="resetprogress" style="color:var(--amber)">reset saved progress</a></p>
-      </nav>
-      <section id="stage"></section>
-    </div>
-  </div>
+  <nav>
+    <h3>EXAM QUESTIONS</h3>
+    <div id="qlist"></div>
+    <p class="navnote">Each question is a chain: inside it, steps unlock in order as you pass them (Guided mode). Questions themselves are all open — start any question here. Practice mode (toggle in the header) unlocks every step for free drilling. Passes persist in this browser; use the reset link below to start clean. Q0 sets up your editor first; every editor after that behaves exactly like the .vimrc you wrote: 2-space indents, auto-indent, line numbers, cursor line + column lit.<br><br><a href="#" id="resetprogress" style="color:var(--amber)">reset saved progress</a></p>
+  </nav>
+  <section id="stage"></section>
 </main>
 <div class="finish" id="finish">
   <div class="big">*** EXAM COMPLETE ***</div>
   <p id="finishstats" style="line-height:1.7"></p>
   <p style="color:var(--amber)">Press [Enter] to run it again from Q0.</p>
-  <p style="margin-top:16px;line-height:1.7">Ready to level up? The practice exam gives you the same 16 tasks in a simulated control-node terminal, with no steps, no hints and one 240-minute clock. Each question is graded once.</p>
-  <p><a class="hbtn" href="../rhce-practice-exam/index.html" style="display:inline-block;text-decoration:none;color:var(--green);border-color:var(--green)">Level up: take the EX294 Practice Exam ▸</a></p>
 </div>
 <footer>Built from your own direct-answer sheet (Q0 setup + Q1–Q8) and your updated Q9–Q15 notes. Nothing here is the answer key — every file was typed by you, keyboard only.<br>Grading follows the real system: any syntax Ansible/Linux accepts that produces the required result passes — not just one memorized spelling.</footer>
 
@@ -2048,7 +2101,7 @@ const QUESTIONS = [
 {
   id:"Q13", title:"Generate a Hardware Report on Every Node — Download the Empty Template in the Playbook, Fill Each Labelled Line from Facts (Missing Disk = NONE)", sub:"get_url template + lineinfile facts",
   files:[{ path:"/home/student/ansible/hwreport.yml", lang:"yaml" }],
-  spec:`<b>13. Generate a hardware report.</b><br>• Create /home/student/ansible/hwreport.yml: one play on <b>all</b> hosts, with privilege escalation, producing <code>/root/hwreport.txt</code> on every managed node. Everything happens <i>inside</i> the playbook — never download anything by hand.<br>• Task 1 downloads <code>hwreport.empty</code> from the exam server onto each node as /root/hwreport.txt, forcing a fresh copy. Tasks 2–6 each replace one labelled line with a fact value: inventory host name, total memory in MB, BIOS version, and the sizes of disks <code>sda</code> and <code>sdb</code> (the labels in the lab's file — match the file, not the question's vda/vdb wording). A missing disk must read <code>NONE</code>.`,
+  spec:`<b>13. Generate a hardware report.</b><br>• Create /home/student/ansible/hwreport.yml: one play on <b>all</b> hosts, with privilege escalation, producing <code>/root/hwreport.txt</code> on every managed node. Everything happens <i>inside</i> the playbook — never download anything by hand.<br>• Task 1 downloads <code>hwreport.empty</code> from the exam server onto each node as /root/hwreport.txt, forcing a fresh copy. Tasks 2–6 each replace one labelled line with a fact value: inventory host name, total memory in MB, BIOS version, and the sizes of disks <code>vda</code> and <code>vdb</code>. Each line of the output file is a single key=value pair, and the values come from Ansible facts. If a hardware item does not exist, its value is set to <code>NONE</code>.`,
   checks:[[
     { fn:t => (t.match(/^- /gm) || []).length === 1, msg:"Exactly one play" },
     { re:/hosts\s*:\s*all/, msg:"The play targets hosts: all (every node writes its own report)" },
@@ -2066,21 +2119,21 @@ const QUESTIONS = [
     { fn:t => /Total memory in MB=\{\{\s*(ansible_memtotal_mb|ansible_facts\[['"]memtotal_mb['"]\])\s*\}\}/.test(t), msg:"line: \"Total memory in MB={{ ansible_memtotal_mb }}\"" },
     { re:/regexp\s*:\s*["']\^BIOS version["']/, msg:"regexp: '^BIOS version'" },
     { fn:t => /BIOS version=\{\{\s*(ansible_bios_version|ansible_facts\[['"]bios_version['"]\])\s*\}\}/.test(t), msg:"line: \"BIOS version={{ ansible_bios_version }}\"" },
-    { re:/regexp\s*:\s*["']\^Size of disk device sda["']/, msg:"regexp: '^Size of disk device sda' — the lab file's label (sda, not the question's vda)" },
-    { re:/ansible_devices\[['"]sda['"]\]\[['"]size['"]\]\s*\|\s*default\(['"]NONE['"]\)/, msg:"sda value: ansible_devices['sda']['size'] | default('NONE')" },
-    { re:/regexp\s*:\s*["']\^Size of disk device sdb["']/, msg:"regexp: '^Size of disk device sdb'" },
-    { re:/ansible_devices\[['"]sdb['"]\]\[['"]size['"]\]\s*\|\s*default\(['"]NONE['"]\)/, msg:"sdb value: ansible_devices['sdb']['size'] | default('NONE')" },
-    { fn:t => { const a = t.search(/ansible\.builtin\.get_url\s*:/), b = t.search(/ansible\.builtin\.lineinfile\s*:/), c = t.search(/Size of disk device sda/), d = t.search(/Size of disk device sdb=\{\{/); return a >= 0 && b > a && c >= 0 && d > c; }, msg:"Order: download first, then the five line edits, sda before sdb" }
+    { re:/regexp\s*:\s*["']\^Size of disk device vda["']/, msg:"regexp: '^Size of disk device vda' — the label exactly as the question names the disk" },
+    { re:/ansible_devices\[['"]vda['"]\]\[['"]size['"]\]\s*\|\s*default\(['"]NONE['"]\)/, msg:"vda value: ansible_devices['vda']['size'] | default('NONE')" },
+    { re:/regexp\s*:\s*["']\^Size of disk device vdb["']/, msg:"regexp: '^Size of disk device vdb'" },
+    { re:/ansible_devices\[['"]vdb['"]\]\[['"]size['"]\]\s*\|\s*default\(['"]NONE['"]\)/, msg:"vdb value: ansible_devices['vdb']['size'] | default('NONE')" },
+    { fn:t => { const a = t.search(/ansible\.builtin\.get_url\s*:/), b = t.search(/ansible\.builtin\.lineinfile\s*:/), c = t.search(/Size of disk device vda/), d = t.search(/Size of disk device vdb=\{\{/); return a >= 0 && b > a && c >= 0 && d > c; }, msg:"Order: download first, then the five line edits, vda before vdb" }
   ]],
   senior:`<p class='seniorhead'>Q13 — the hardware report</p>
-<p>A hardware report generated on every node, and everything happens inside the playbook. Task one downloads the empty template from the content server with get_url, onto each node as /root/hwreport.txt, with force. Five lineinfile tasks then replace one labelled line each: inventory hostname, total memory, BIOS version, and the sizes of sda and sdb.</p>
-<p>Three decisions carry the question. Force on the download means every run starts from a clean template, so the lineinfile regexps always find their labels and the play stays idempotent. The edits are keyed by regexp on the label text, never by line number, because line numbers are not a contract. And the disk sizes go through default('NONE'), because a host without sdb would otherwise fail the whole report on an undefined fact; the requirement turns that into the literal string NONE. One warning from experience: read the labels from the lab's actual file. It says sda and sdb, whatever the question paper calls the disks.</p>`,
+<p>A hardware report generated on every node, and everything happens inside the playbook. Task one downloads the empty template from the content server with get_url, onto each node as /root/hwreport.txt, with force. Five lineinfile tasks then replace one labelled line each: inventory hostname, total memory, BIOS version, and the sizes of vda and vdb.</p>
+<p>Three decisions carry the question. Force on the download means every run starts from a clean template, so the lineinfile regexps always find their labels and the play stays idempotent. The edits are keyed by regexp on the label text, never by line number, because line numbers are not a contract. And the disk sizes go through default('NONE'), because a host without vdb would otherwise fail the whole report on an undefined fact; the requirement turns that into the literal string NONE. One rule carries the whole question: consistency. The disk name the question gives must appear identically in the regexp, in the line's label, and in the ansible_devices key — all three places, every time.</p>`,
   explain:`<h2>✅ Q13 complete — what you just did</h2>
   <p>Each host builds its own report. Task 1 fetches the empty template onto the node itself — there is no curl step and no file on the controller, because the grader re-runs this playbook on clean hosts and only playbook work counts. Five <code>lineinfile</code> tasks then each find one bare label by its <code>regexp</code> and replace the <i>whole line</i> with label=value, the values coming from facts gathered on that host.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• Two instructor bugs are designed out. <code>replace</code> has no <code>line:</code> option — module and option come as a pair (lineinfile: regexp+line; replace: regexp+replace), and the wrong pairing dies with "Unsupported parameters". And <code>uri</code> fails any re-run with a 304; <code>get_url</code> with <code>force: true</code> always replaces, so every run starts from a clean template — which is also why re-runs always report changed even though the final file is identical.<br>
-  • <code>| default('NONE')</code> is the tested idea: on a host with no sdb, <code>ansible_devices['sdb']</code> is undefined, and without the filter the task dies with "'dict object' has no attribute 'sdb'". Memory and BIOS need no default — every host has them. (A replace-based version with <code>replace:</code> also works in the lab; this trainer grades the lineinfile version.)<br>
-  • The question says vda/vdb; the lab file and the lab hosts say sda/sdb, because the VMs run on vSphere (SCSI), not KVM (virtio). Match the file's labels and the hosts' devices, never the question's wording. Task names are labels only — "Update vda size" edits the sda line.</p>
+  • <code>| default('NONE')</code> is the tested idea: on a host with no vdb, <code>ansible_devices['vdb']</code> is undefined, and without the filter the task dies with "'dict object' has no attribute 'vdb'". Memory and BIOS need no default — every host has them. (A replace-based version with <code>replace:</code> also works in the lab; this trainer grades the lineinfile version.)<br>
+  • The question names the disks vda and vdb, and consistency is the tested skill: the name in the <code>regexp</code>, the label in the <code>line</code>, and the key in <code>ansible_devices</code> must be the same string in all three places. Let one of them drift (an sda imported from another example, say) and the regexp finds no matching line, so lineinfile quietly appends a new line at the bottom of the file and the report's shape breaks. The task names ("Update vda size", "Update vdb size") are labels only; the three-way name match underneath them is what grades.</p>
   <div class="tie"><b>How it ties in:</b> the facts are Q10's data read locally instead of through hostvars, and the <code>default</code> filter joins Q9's fail guard in the "host is missing something" toolkit. Q13.1 runs it.</div>`
 },
 {
@@ -2122,19 +2175,19 @@ const QUESTIONS = [
 {
   id:"Q13.3", title:"Verify: cross-check devices", sub:"setup filter=ansible_devices", cmd:true,
   files:[{ path:"shell", lang:"cmd" }],
-  spec:`<b>13.3. Cross-check the disk sizes.</b><br>• On all hosts, gather just the devices fact with the setup module's filter, and confirm each host's sda/sdb sizes match its report — and that a host with no sdb key shows <code>NONE</code> in the report.<br>• Type the command and press <b>Enter</b>.`,
+  spec:`<b>13.3. Cross-check the disk sizes.</b><br>• On all hosts, gather just the devices fact with the setup module's filter, and confirm each host's vda/vdb sizes match its report — and that a host with no vdb key shows <code>NONE</code> in the report.<br>• Type the command and press <b>Enter</b>.`,
   checks:[[
     { re:/ansible\s+all\s+-m\s+ansible\.builtin\.setup\s+-a\s*['"]filter=ansible_devices['"]/, msg:"ansible all -m ansible.builtin.setup -a 'filter=ansible_devices'" }
   ]],
   explain:`<h2>✅ Q13.3 complete — what you just did</h2>
-  <p>You audited the report against the source it was templated from: <code>ansible_devices</code> is the exact fact the two disk lines read, so every size in every report must appear here, under the same host. The host whose fact output has no sdb key at all is the one whose report must read <code>Size of disk device sdb=NONE</code> — that pairing is the default filter, proven.</p>
+  <p>You audited the report against the source it was templated from: <code>ansible_devices</code> is the exact fact the two disk lines read, so every size in every report must appear here, under the same host. The host whose fact output has no vdb key at all is the one whose report must read <code>Size of disk device vdb=NONE</code> — that pairing is the default filter, proven.</p>
   <h4>How it affects the Ansible environment</h4>
   <p>• Nothing changes. Same filtered setup call as Q9.0 and Q10.5 — one fact family, read directly, no full fact dump.</p>
   <h4>Command anatomy — what every part does, and what breaks without it</h4>
   <p>• <code>ansible all -m ansible.builtin.setup</code> — the fact gatherer, run ad hoc so the facts are fresh from the hosts at audit time, not replayed from the playbook's run.<br>
   • <code>-a 'filter=ansible_devices'</code> — the filter names one fact family: the device's disks, with their sizes and partitions. It is a precise choice — ansible_devices is the exact fact the report's two disk lines were templated from, so this output and the report are two readings of the same source, taken independently. Drop the filter and each host returns its full fact set; the disk data would be present and practically unfindable under exam time pressure.<br>
   • No <code>-b</code> — the deliberate contrast with Q13.2: gathering device facts does not read root-owned files, so become stays off. The -b tracks what the target demands, step by step, not a blanket habit.<br>
-  • <b>Why the exam cares:</b> this is the audit that separates "the template printed something" from "the template printed the truth" — every size in every report must appear here, under the same host, and the host with no sdb key in this output is precisely the host whose report must read NONE.</p>
+  • <b>Why the exam cares:</b> this is the audit that separates "the template printed something" from "the template printed the truth" — every size in every report must appear here, under the same host, and the host with no vdb key in this output is precisely the host whose report must read NONE.</p>
   <div class="tie"><b>How it ties in:</b> facts built the file (Q13), facts audit it here. Q13.4 proves no line was left behind.</div>`
 },
 {
@@ -2891,7 +2944,7 @@ ansible-playbook lvm.yml --syntax-check
   answer:[{ path:"shell", text:"ansible dev -m ansible.builtin.command -a 'ls -l --time-style=full-iso /var/www/html/webdev'" }] },
 "Q12.6": { hint:`ansible dev, the command module, and an -a argument running getent group devops.`,
   answer:[{ path:"shell", text:"ansible dev -m ansible.builtin.command -a 'getent group devops'" }] },
-"Q13": { hint:`One play, hosts: all, become: true. Task 1: get_url (NOT uri — 304 on re-runs) from http://10.1.10.121/hwreport.empty to /root/hwreport.txt with force: true. Then five lineinfile tasks (NOT replace — it has no line: option), each path: /root/hwreport.txt, a regexp on the file's sda/sdb labels, and a line with the value: inventory_hostname, ansible_memtotal_mb, ansible_bios_version, and ansible_devices['sda'/'sdb']['size'] | default('NONE').`,
+"Q13": { hint:`One play, hosts: all, become: true. Task 1: get_url (NOT uri — 304 on re-runs) from http://10.1.10.121/hwreport.empty to /root/hwreport.txt with force: true. Then five lineinfile tasks (NOT replace — it has no line: option), each path: /root/hwreport.txt, a regexp on the question's vda/vdb labels, and a line with the value: inventory_hostname, ansible_memtotal_mb, ansible_bios_version, and ansible_devices['vda'/'vdb']['size'] | default('NONE').`,
   answer:[{ path:"/home/student/ansible/hwreport.yml", text:`---
 - name: Generate a Hardware Report
   hosts: all
@@ -2920,13 +2973,13 @@ ansible-playbook lvm.yml --syntax-check
     - name: Update vda size
       ansible.builtin.lineinfile:
         path: /root/hwreport.txt
-        regexp: '^Size of disk device sda'
-        line: "Size of disk device sda={{ ansible_devices['sda']['size'] | default('NONE') }}"
+        regexp: '^Size of disk device vda'
+        line: "Size of disk device vda={{ ansible_devices['vda']['size'] | default('NONE') }}"
     - name: Update vdb size
       ansible.builtin.lineinfile:
         path: /root/hwreport.txt
-        regexp: '^Size of disk device sdb'
-        line: "Size of disk device sdb={{ ansible_devices['sdb']['size'] | default('NONE') }}"
+        regexp: '^Size of disk device vdb'
+        line: "Size of disk device vdb={{ ansible_devices['vdb']['size'] | default('NONE') }}"
 ` }] },
 "Q13.1": { hint:`A plain ansible-playbook run of hwreport.yml — no sudo. Navigator works too: ansible-navigator run hwreport.yml — plain, or with -m stdout, --pae false, --ee false, --pull-policy missing; Q1's config already sets stdout mode, the EE and artifacts off.`,
   answer:[{ path:"shell", text:"ansible-playbook hwreport.yml" }] },
@@ -4705,7 +4758,7 @@ function soRemoteFileLines(path, host){
     if (sh === "serverb" || sh === "serverc") return ["Production"];
     return ["\\S", "Kernel \\r on an \\m"];
   }
-  if (path === "/root/hwreport.txt") return ["Inventory host name=" + host, "Total memory in MB=" + ({ servera: "4096", serverb: "8192", serverc: "8192", serverd: "2048" }[sh] || "4096"), "BIOS version=2.4.1", "Size of disk device sda=20G", "Size of disk device sdb=" + (sh === "serverd" ? "NONE" : "10G")];
+  if (path === "/root/hwreport.txt") return ["Inventory host name=" + host, "Total memory in MB=" + ({ servera: "4096", serverb: "8192", serverc: "8192", serverd: "2048" }[sh] || "4096"), "BIOS version=2.4.1", "Size of disk device vda=20G", "Size of disk device vdb=" + (sh === "serverd" ? "NONE" : "10G")];
   if (path === "/webdev/index.html" || path === "/var/www/html/webdev/index.html") return ["Development"];
   if (path === "/etc/passwd") return ["root:x:0:0:root:/root:/bin/bash", "student:x:1000:1000:Student User:/home/student:/bin/bash"];
   return null;
@@ -4942,6 +4995,7 @@ function soDevicesFor(h){
   const d = { sda: { model: "VIRTIO 20G", size: "20.00 GB" } };
   if (soShort(h) !== "serverd") d.sdb = { model: "VIRTIO 10G", size: "10.00 GB" };
   d.vda = { size: "20.00 GB" };
+  if (soShort(h) !== "serverd") d.vdb = { size: "10.00 GB" };
   return d;
 }
 function soLvmFor(h){
