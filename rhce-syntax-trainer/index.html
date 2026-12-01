@@ -1715,8 +1715,10 @@ const QUESTIONS = [
     { re:/hostvars\[(x|host)\]\[['"]ansible_facts['"]\]\[['"]default_ipv4['"]\]\[['"]address['"]\]/, msg:"The IP: hostvars[your var]['ansible_facts']['default_ipv4']['address']" },
     { re:/hostvars\[(x|host)\]\[['"]ansible_facts['"]\]\[['"]fqdn['"]\]/, msg:"The FQDN: hostvars[your var]['ansible_facts']['fqdn']" },
     { re:/hostvars\[(x|host)\]\[['"]ansible_facts['"]\]\[['"]hostname['"]\]/, msg:"The short name: hostvars[your var]['ansible_facts']['hostname']" },
+    { re:/\{\{\s*hostvars\[(x|host)\]\[['"]ansible_facts['"]\]\[['"]default_ipv4['"]\]\[['"]address['"]\]\s*\}\}[ \t]+\{\{\s*hostvars\[\1\]\[['"]ansible_facts['"]\]\[['"]fqdn['"]\]\s*\}\}[ \t]+\{\{\s*hostvars\[\1\]\[['"]ansible_facts['"]\]\[['"]hostname['"]\]\s*\}\}/, msg:"One row per host: the address, FQDN and hostname expressions sit on ONE line, space-separated, in that order" },
     { fn:t => { const m = t.match(/\{%\s*for\s+(x|host)\s+in\s+groups\[['"]all['"]\]\s*%\}/); if (!m) return false; const uses = t.match(/hostvars\[(x|host)\]/g) || []; return uses.length >= 3 && uses.every(u => u === "hostvars[" + m[1] + "]"); }, msg:"The name in {% for %} is the name in every hostvars[...] — they must match" },
     { fn:t => (t.match(/\{\{/g) || []).length >= 3, msg:"The three values print through {{ }} expression tags" },
+    { fn:t => { const o = (t.match(/\{\{/g) || []).length, c = (t.match(/\}\}/g) || []).length; return o >= 3 && o === c; }, msg:"Every {{ expression is closed with }} — an unclosed expression cannot render" },
     { re:/\{%\s*endfor\s*%\}/, msg:"Loop closed with {% endfor %}" }
   ]],
   precheck:`<p><b>The groups['all'] lookup.</b> Run this ad hoc before you write the loop. It prints the very list the loop is about to walk, and seeing it first will help you understand and read the j2 file:</p>
