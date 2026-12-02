@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-rKy3JE+tIXUERAovP5Zf/vShXyQTLY3wzmlVQ0kk9KA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-lBNIOu50ptsAiDctm9saQHuNRiyTQmXmoZAQaIKOzoo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -631,8 +631,9 @@ function flat(list, inh, out){
     if (!isObj(t)) return;
     const whens = inh.whens.concat(t.when === undefined ? [] : [].concat(t.when));
     const become = t.become !== undefined ? truthy(t.become) : inh.become;
-    if (t.block !== undefined) ["block", "rescue", "always"].forEach(k => flat(t[k], { whens: whens, become: become, rescue: inh.rescue || k === "rescue", play: inh.play, sec: inh.sec }, out));
-    else out.push({ t: t, whens: whens, become: become, rescue: inh.rescue, play: inh.play, sec: inh.sec, hosts: [] });
+    const vars = isObj(t.vars) ? Object.assign({}, inh.vars || {}, t.vars) : (inh.vars || {}); // variables set on a block reach the tasks inside it
+    if (t.block !== undefined) ["block", "rescue", "always"].forEach(k => flat(t[k], { whens: whens, become: become, rescue: inh.rescue || k === "rescue", play: inh.play, sec: inh.sec, vars: vars }, out));
+    else out.push({ t: t, whens: whens, become: become, rescue: inh.rescue, play: inh.play, sec: inh.sec, vars: vars, hosts: [] });
   });
   return out;
 }
@@ -966,10 +967,10 @@ collections:
     const optY = (c, f) => { const t = c.text(P(R + f)); if (t === null || !t.trim()) return { ok: true, doc: null }; return c.y(P(R + f)); };
     const V = c => { const y = optY(c, "vars/main.yml"); const d = optY(c, "defaults/main.yml"); return Object.assign({}, d.ok && isObj(d.doc) ? d.doc : {}, y.ok && isObj(y.doc) ? y.doc : {}); };
     const T = c => flat(D(c, R + "tasks/main.yml"), { whens: [], become: false, rescue: false, play: {}, sec: "tasks" }, []);
-    const svc = (c, n) => T(c).some(x => { const a = mod(x.t, ["service", "systemd", "systemd_service"]); return a && resolveList(a.name, x.t, V(c)).indexOf(n) >= 0 && a.state === "started" && truthy(a.enabled); });
+    const svc = (c, n) => T(c).some(x => { const a = mod(x.t, ["service", "systemd", "systemd_service"]); return a && resolveList(a.name, x.t, Object.assign({}, V(c), x.vars)).indexOf(n) >= 0 && a.state === "started" && truthy(a.enabled); });
     return [
       { msg: "Every YAML file in the role parses, and tasks/main.yml is a list of tasks that each call exactly one module", fn: c => { const d = D(c, R + "tasks/main.yml"); return taskShapeOk(d) && d.length > 0 && ["vars/main.yml", "handlers/main.yml", "defaults/main.yml", "meta/main.yml"].every(f => optY(c, f).ok); } },
-      { msg: "The httpd package is installed", fn: c => T(c).some(x => { const a = mod(x.t, ["yum", "dnf", "package"]); return a && !/absent/.test(String(a.state)) && resolveList(a.name, x.t, V(c)).indexOf("httpd") >= 0; }) },
+      { msg: "The httpd package is installed", fn: c => T(c).some(x => { const a = mod(x.t, ["yum", "dnf", "package"]); return a && !/absent/.test(String(a.state)) && resolveList(a.name, x.t, Object.assign({}, V(c), x.vars)).indexOf("httpd") >= 0; }) },
       { msg: "The httpd service is started and enabled on boot", fn: c => svc(c, "httpd") },
       { msg: "The firewalld service is started and enabled on boot", fn: c => svc(c, "firewalld") },
       { msg: "The firewall allows web traffic, both now and after a reboot", fn: c => T(c).some(x => { const a = mod(x.t, ["firewalld"]); return a && (a.service === "http" || /^80\/tcp$/.test(String(a.port))) && a.state === "enabled" && truthy(a.permanent) && truthy(a.immediate); }) },
@@ -1008,6 +1009,56 @@ collections:
   ansible.builtin.template:
     src: index.html.j2
     dest: /var/www/html/index.html
+` }, { vim: "roles/apache/templates/index.html.j2", text: `Welcome to {{ ansible_facts['fqdn'] }} is on {{ ansible_facts['default_ipv4']['address'] }}
+` }, { vim: "role.yml", text: `---
+- name: Apply the apache role
+  hosts: webservers
+  become: true
+  roles:
+    - apache
+` }, NAVRUN("role.yml")],
+  alt: [{ sh: "cd roles" }, { sh: "ansible-galaxy role init apache" }, { sh: "cd .." }, { vim: "roles/apache/tasks/main.yml", text: `---
+- name: Deploy apache role
+  vars:
+    packages:
+      - httpd
+      - firewalld
+    services:
+      - httpd
+      - firewalld
+  block:
+    - name: Install packages
+      ansible.builtin.dnf:
+        name: "{{ packages }}"
+        state: present
+
+    - name: Start and enable services
+      ansible.builtin.service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: "{{ services }}"
+
+    - name: Allow http through the firewall
+      ansible.posix.firewalld:
+        service: http
+        state: enabled
+        immediate: true
+        permanent: true
+
+    - name: Deploy index.html from template
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart httpd
+` }, { vim: "roles/apache/handlers/main.yml", text: `---
+- name: Restart httpd
+  ansible.builtin.service:
+    name: httpd
+    state: restarted
 ` }, { vim: "roles/apache/templates/index.html.j2", text: `Welcome to {{ ansible_facts['fqdn'] }} is on {{ ansible_facts['default_ipv4']['address'] }}
 ` }, { vim: "role.yml", text: `---
 - name: Apply the apache role
@@ -3351,7 +3402,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>Task 5.</b> It asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. The answer does that as root, copies the timesync role and its example playbook into the project, and hands both to <code>student</code>. <code>timesync.yml</code> then opens holding the package's example, and it has to be edited to meet the task before it passes. For this, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins.</p>"
-  + "<p><b>Second answers.</b> Tasks 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. They were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
+  + "<p><b>Second answers.</b> Tasks 7, 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. The second answer to task 7 is a study aid: the same role, with <code>roles/apache/tasks/main.yml</code> written as one named block that carries its own variables, and the handler in <code>handlers/main.yml</code>. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){

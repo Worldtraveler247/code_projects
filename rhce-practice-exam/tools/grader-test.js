@@ -47,14 +47,17 @@ function says(label, text, re){ check(label, re.test(text), "output was:\n" + te
 console.log("== model answers, replayed through the shell, must score 100% ==");
 ["A", "B"].forEach(v => { const s = session(); questions(v).forEach(q => { q.steps.forEach(s.run); full(key(q) + " (exam variant " + v + ")", s, key(q)); }); });
 
-console.log("== second answers (tasks 13 and 15), in place of the first, must score 100% too ==");
-check("tasks 13 and 15 each carry a second answer", X.EXAM.filter(q => q.alt).map(q => q.id).join() === "Q13,Q15");
+console.log("== second answers (tasks 7, 13 and 15), in place of the first, must score 100% too ==");
+check("tasks 7, 13 and 15 each carry a second answer", X.EXAM.filter(q => q.alt).map(q => q.id).join() === "Q7,Q13,Q15");
 // Task 5 done from the collection of task 4 alone, without the package the task asks for.
 const COLL5 = [{ vim: "timesync.yml", text: "---\n- name: Configure time synchronization\n  hosts: all\n  become: true\n  vars:\n    timesync_ntp_servers:\n      - hostname: 172.25.254.254\n        iburst: true\n  roles:\n    - redhat.rhel_system_roles.timesync\n" }, { sh: "ansible-navigator run timesync.yml -m stdout" }];
 const EXAMPLE5 = "- hosts: \"{{ targets }}\"\n  vars:\n    timesync_ntp_servers:\n      - hostname: 2.pool.ntp.org\n        pool: yes\n        iburst: yes\n  roles:\n    - rhel-system-roles.timesync\n";
 (() => {
   const s = session(), ran = {};
   questions("A").forEach(q => { const from = s.lines.length; (q.alt || q.steps).forEach(s.run); ran[q.id] = s.lines.slice(from).join("\n"); if (q.alt) full(key(q) + " second answer", s, key(q)); });
+  says("   task 7, second answer: the block's tasks run under the role's name", ran.Q7, /TASK \[apache : Install packages\]/);
+  says("   task 7, second answer: the handler fires", ran.Q7, /RUNNING HANDLER \[apache : Restart httpd\]/);
+  check("   task 7, second answer: no failed host, no simulator notice", /PLAY RECAP/.test(ran.Q7) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(ran.Q7), ran.Q7);
   const first5 = (() => { const r = session(); let o = ""; questions("A").forEach(q => { const from = r.lines.length; q.steps.forEach(r.run); if (q.id === "Q5") o = r.lines.slice(from).join("\n"); }); return o; })();
   says("   task 5: the copied system role runs under its package name", first5, /TASK \[rhel-system-roles\.timesync : Generate chrony\.conf file\]/);
   says("   task 5: every node reads back the server line the role wrote", first5, /serverd \| CHANGED \| rc=0 >>\nserver 172\.25\.254\.254 iburst/);
