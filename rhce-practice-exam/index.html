@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-lBNIOu50ptsAiDctm9saQHuNRiyTQmXmoZAQaIKOzoo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-atK7v4ZD1MriLuJdDh6Mcqxb8W6HIUGx72u3qsGhKWM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -774,7 +774,7 @@ const J_FQDN = "(?:ansible_fqdn|ansible_facts(?:\\[['\"]fqdn['\"]\\]|\\.fqdn))";
 // --- the exam ---------------------------------------------------------------------
 // files: what the question is graded on (shown again on the review screen).
 // steps: one correct way to do it, replayed through the shell by the regression test.
-// alt: a second correct way, shown under the first and replayed by the same test.
+// alt, alt2: a second and a third correct way, shown under the first and replayed by the same test.
 const NAVRUN = pb => ({ sh: "ansible-navigator run " + pb + " -m stdout" });
 const EXAM = [
 { id: "Q1", title: "Install and configure Ansible",
@@ -1089,6 +1089,74 @@ collections:
   become: true
   roles:
     - balancer
+` }, NAVRUN("roles.yml")],
+  alt: [{ vim: "roles.yml", text: `---
+- name: Including Roles
+  hosts: all
+  become: true
+  vars:
+    haproxy_backend_servers:
+      - name: serverb.lab.example.com
+        address: 172.25.250.11
+        port: 80
+      - name: serverc.lab.example.com
+        address: 172.25.250.12
+        port: 80
+    php_packages:
+      - php
+      - php-cli
+      - php-common
+  roles:
+    - role: balancer
+      when: "'balancers' in group_names"
+    - role: phpinfo
+      when: "'webservers' in group_names"
+  post_tasks:
+    - name: permit http on firewalld
+      ansible.posix.firewalld:
+        service: http
+        immediate: true
+        permanent: true
+        state: enabled
+      when: "'balancers' in group_names"
+` }, NAVRUN("roles.yml")],
+  alt2: [{ vim: "roles.yml", text: `---
+- name: Including Roles
+  hosts: all
+  become: true
+  # Please add the following information of the hosts in your webservers host group in the vars section: name and address.
+  vars:
+    haproxy_backend_servers:
+      - name: serverb.lab.example.com
+        address: 172.25.250.11
+        port: 80
+      - name: serverc.lab.example.com
+        address: 172.25.250.12
+        port: 80
+  tasks:
+    - name: Install firewalld
+      ansible.builtin.dnf:
+        name: firewalld
+        state: present
+    - name: Start and enable firewalld service
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: true
+    - name: Allow port 80/tcp on the firewall
+      ansible.posix.firewalld:
+        port: 80/tcp
+        immediate: true
+        permanent: true
+        state: enabled
+    - name: Include the balancer role
+      ansible.builtin.include_role:
+        name: balancer
+      when: inventory_hostname in groups['balancers']
+    - name: Include the phpinfo role
+      ansible.builtin.include_role:
+        name: phpinfo
+      when: inventory_hostname in groups['webservers']
 ` }, NAVRUN("roles.yml")] },
 
 { id: "Q9", variant: "A", title: "Create and use a partition",
@@ -3367,6 +3435,7 @@ function answerHtml(q){
   };
   q.steps.forEach(show);
   if (q.alt) { h += "<div class='ansnote second'>A second answer that also passes, written another way.</div>"; q.alt.forEach(show); }
+  if (q.alt2) { h += "<div class='ansnote second'>A third answer that also passes, written another way.</div>"; q.alt2.forEach(show); }
   return h + "</div>";
 }
 function renderNav(){
@@ -3402,7 +3471,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>Task 5.</b> It asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. The answer does that as root, copies the timesync role and its example playbook into the project, and hands both to <code>student</code>. <code>timesync.yml</code> then opens holding the package's example, and it has to be edited to meet the task before it passes. For this, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins.</p>"
-  + "<p><b>Second answers.</b> Tasks 7, 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. The second answer to task 7 is a study aid: the same role, with <code>roles/apache/tasks/main.yml</code> written as one named block that carries its own variables, and the handler in <code>handlers/main.yml</code>. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
+  + "<p><b>Second answers.</b> Tasks 7, 13 and 15 show two answers under <b>Reveal answer</b>, and task 8 shows three; any of them passes. The second and third answers to task 8 come from a course lab: one play on all hosts that applies each role under a condition, with the web servers listed by name and address in <code>haproxy_backend_servers</code>. The roles this page installs in task 6 find the web servers from the inventory group and do not read that variable or <code>php_packages</code>; a role that does read them gets the addresses of serverb and serverc as every other task gives them. The second answer to task 7 is a study aid: the same role, with <code>roles/apache/tasks/main.yml</code> written as one named block that carries its own variables, and the handler in <code>handlers/main.yml</code>. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
