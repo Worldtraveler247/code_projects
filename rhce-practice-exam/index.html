@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-3uU8I/6MSwv/1Dp8NE90NZ8/aD9EtuVL4dPkc4zNHIo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-rKy3JE+tIXUERAovP5Zf/vShXyQTLY3wzmlVQ0kk9KA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -917,6 +917,7 @@ collections:
       { msg: "The role runs on all managed hosts", fn: c => use(c).some(r => sameSet(r.hosts, HOSTS)) },
       { msg: "The role is given 172.25.254.254 as its time server", fn: c => use(c).some(r => srv(r).length > 0) },
       { msg: "iburst is enabled for that time server", fn: c => use(c).some(r => srv(r).some(s => truthy(s.iburst))) },
+      { msg: "172.25.254.254 is given as a single server: the pool line of the example playbook is gone", fn: c => use(c).some(r => srv(r).some(s => !truthy(s.pool))) },
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "mkdir -p roles" }, { sh: "su -", input: ["redhat"] }, { sh: "dnf install -y rhel-system-roles" },
@@ -934,18 +935,7 @@ collections:
     - rhel-system-roles.timesync
 ` }, { sh: "ansible-playbook timesync.yml" },
     { sh: "ansible all -m ansible.builtin.command -a 'grep ^server /etc/chrony.conf'" },
-    { sh: "ansible all -m ansible.builtin.command -a 'chronyc sources'" }],
-  alt: [{ sh: "sudo dnf install -y rhel-system-roles" }, { vim: "timesync.yml", text: `---
-- name: Configure time synchronization
-  hosts: all
-  become: true
-  vars:
-    timesync_ntp_servers:
-      - hostname: 172.25.254.254
-        iburst: true
-  roles:
-    - redhat.rhel_system_roles.timesync
-` }, NAVRUN("timesync.yml")] },
+    { sh: "ansible all -m ansible.builtin.command -a 'chronyc sources'" }] },
 
 { id: "Q6", title: "Install roles using Ansible Galaxy",
   files: [{ path: P("roles/requirements.yml"), lang: "yaml" }],
@@ -1313,14 +1303,14 @@ collections:
         - key: DISK_SIZE_VDB
           value: "{{ ansible_facts['devices']['vdb']['size'] if 'vdb' in ansible_facts['devices'] else 'NONE' }}"
 ` }, NAVRUN("hwreport.yml")],
-  alt: [{ sh: "curl http://10.1.10.121/hwreport.empty" }, { vim: "hwreport.yml", text: `---
+  alt: [{ sh: "curl http://content.example.com/rh294/hwreport.empty" }, { vim: "hwreport.yml", text: `---
 - name: Generate a Hardware Report
   hosts: all
   become: true
   tasks:
     - name: Download hwreport.empty
       ansible.builtin.get_url:
-        url: http://10.1.10.121/hwreport.empty
+        url: http://content.example.com/rh294/hwreport.empty
         dest: /root/hwreport.txt
         force: true
     - name: Update inventory hostname
@@ -3360,7 +3350,8 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on and puts the terminal in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
-  + "<p><b>Second answers.</b> Tasks 5, 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. Task 5 asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. Its first answer does that as root, copies the timesync role and its example playbook into the project, hands both to <code>student</code>, and reads the result back with two ad hoc commands; its second answer installs the package with <code>sudo</code> and uses the role from the collection of task 4. For the first, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. On the real exam, read the file you download and use the keys it has.</p>"
+  + "<p><b>Task 5.</b> It asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. The answer does that as root, copies the timesync role and its example playbook into the project, and hands both to <code>student</code>. <code>timesync.yml</code> then opens holding the package's example, and it has to be edited to meet the task before it passes. For this, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins.</p>"
+  + "<p><b>Second answers.</b> Tasks 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. They were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
