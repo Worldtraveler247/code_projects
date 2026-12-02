@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Wednesday, December 2, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 2, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Wednesday, December 2, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Container Escape via cgroups release_agent (CVE-2022-0492)</h2>
+        
+            
+            <p>Here's a Linux kernel bug that turned a single configuration flag into the difference between a contained process and full control of the host machine — and it's still showing up in CISA's exploitation catalog today, more than four years after it was first disclosed. In early 2022, security researchers found that a feature left over from an older style of Linux container resource management could let a process inside a container reach out and run its own code as root on the host itself. Here's how it actually happened.</p>
+<p>Start with the feature at the center of this: cgroups, short for control groups, is the Linux kernel mechanism that limits how much CPU, memory, and other resources a group of processes can use. The older version, cgroups v1, had a feature called the release_agent: an administrator could write a file path into a special cgroups file, and whenever that cgroup emptied out, the kernel would run whatever program sat at that path — as root, on the host, no questions asked. That was fine as long as only a trusted administrator could write to that file.</p>
+<p>Walk through the chain. Inside a container, cgroupfs — the filesystem interface to cgroups — is normally mounted read-only, specifically to stop a contained process from touching it. But if that container was running with the CAP_SYS_ADMIN capability, one of the broadest and most dangerous permissions a Linux process can hold, it could remount cgroupfs as read-write. From there, it could write its own program's path into the release_agent file. The last step was almost trivial: spawn a short-lived process inside that cgroup, let it exit, and the cgroup empties. The kernel then dutifully runs whatever the attacker just pointed it at — as root, completely outside the container, on the host's own filesystem.</p>
+<p>The root cause, in one sentence: the kernel trusted that anyone who could reach the release_agent file was supposed to be there, and never separately checked for the CAP_SYS_ADMIN capability that was actually required to use it safely.</p>
+<p>Here's what actually held, in plenty of real environments, even before a patch existed. Mandatory access control — SELinux policies on Red Hat-based systems, AppArmor profiles elsewhere — blocked the remount step directly, because those policies restrict what a containerized process can do regardless of which Linux capabilities the container was handed. Red Hat has said its own default SELinux policy on OpenShift clusters stopped this exploit from working, full stop, before the kernel fix ever shipped. Seccomp filtering, which restricts which system calls a container can even make, did similar work in other setups. None of those are container-specific controls — they're general-purpose Linux hardening that happened to sit directly in this exploit's path.</p>
+<p>So what should a senior engineer take from this? First: never run a container with CAP_SYS_ADMIN, or with the broader --privileged flag that grants it, unless there's an airtight reason and no other option — that one decision is the entire difference between a host this exploit could reach and one it couldn't. Second: SELinux and AppArmor aren't optional extras bolted onto containers after the fact, they're an independent layer that keeps working even when the kernel itself has a bug nobody's patched yet. Four years after this CVE was published, CISA still added it to its actively-exploited catalog in 2026 — which says plainly that somewhere out there, unpatched kernels without mandatory access control are still running privileged containers. Don't be that system.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feb 4, 2022</td>
+<td>CVE-2022-0492 reserved; the flaw is publicly referenced on the seclists.org mailing list</td>
+</tr>
+<tr>
+<td>Mar 3, 2022</td>
+<td>CVE-2022-0492 formally published; researchers publish technical analysis of the cgroups v1 release_agent flaw</td>
+</tr>
+<tr>
+<td>Mar 2022</td>
+<td>Upstream Linux kernel fix lands (commit 24f6008564183aa120d07c03d9289519c2fe02af), enforcing a CAP_SYS_ADMIN check before honoring release_agent writes</td>
+</tr>
+<tr>
+<td>Mar 11, 2022</td>
+<td>Oracle Linux ships a patched kernel (ELSA-2022-0825); Red Hat and other distributions issue parallel fixes, with stable-branch fixes landing in Linux kernel 4.9.301, 4.14.266, and 4.19.229</td>
+</tr>
+<tr>
+<td>2022–2026</td>
+<td>Vulnerable, unpatched kernels remain in production in various environments; cgroups v2 (the newer default) removes the dangerous release_agent write path entirely</td>
+</tr>
+<tr>
+<td>Jun 2, 2026</td>
+<td>CISA adds CVE-2022-0492 to its Known Exploited Vulnerabilities catalog, confirming active exploitation more than four years after disclosure</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: sources differ slightly on the exact affected version range (one lists kernel 2.6.24 through 5.16.11, another includes a 5.17-rc3 reference) and on which researchers first disclosed the flaw publicly — Ubuntu's advisory credits Yiqi Sun and Kevin Wang, while much of the early technical write-up and public attention trace to Palo Alto Networks' Unit 42 research team. Both are noted here rather than resolved to a single account.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The kernel honored writes to the cgroups v1 release_agent file without separately verifying the calling process held the CAP_SYS_ADMIN capability required to use it safely</td>
+<td>AC-6 — Least Privilege</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Containers running with the CAP_SYS_ADMIN capability, or the broader --privileged flag, could remount the read-only cgroupfs filesystem as writable, removing the isolation boundary the read-only mount was meant to enforce</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Many non-SELinux, non-AppArmor container environments had no mandatory access control layer enabled by default, leaving the kernel bug as the only thing standing between a privileged container and the host</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Vulnerable kernel versions remained in production for years without remediation, and the flaw was only added to CISA's KEV catalog in 2026 — more than four years after public disclosure — indicating long-delayed patching in affected environments</td>
+<td>SI-2 — Flaw Remediation</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Mandatory access control held the line in a lot of real environments even before any kernel patch existed. SELinux policies on Red Hat-based systems, and AppArmor profiles elsewhere, blocked the cgroupfs remount step directly, because those policies restrict what a containerized process is allowed to do independent of which raw Linux capabilities the container happened to be granted. Red Hat has stated that its own default SELinux policy on OpenShift clusters stopped this exploit outright, before the upstream kernel fix was even available. Naming that distinction — &quot;a kernel bug existed, but an independent, general-purpose hardening control stopped it anyway&quot; — is the senior-level detail here, because it's exactly what defense in depth is supposed to look like: one layer failing without the whole system failing along with it.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2022-0492" target="_blank" rel="noopener noreferrer">NVD — CVE-2022-0492 Detail</a> (primary)</li>
+<li><a href="https://bugzilla.redhat.com/show_bug.cgi?id=2051505" target="_blank" rel="noopener noreferrer">Red Hat Bugzilla — Bug 2051505, CVE-2022-0492 kernel: cgroups v1 release_agent feature may allow privilege escalation</a> (primary)</li>
+<li><a href="https://unit42.paloaltonetworks.com/cve-2022-0492-cgroups/" target="_blank" rel="noopener noreferrer">Palo Alto Networks Unit 42 — CVE-2022-0492: Cgroups Security Advisory</a></li>
+<li><a href="https://sysdig.com/blog/detecting-mitigating-cve-2022-0492-sysdig" target="_blank" rel="noopener noreferrer">Sysdig — Detecting and Mitigating CVE-2022-0492</a></li>
+<li><a href="https://thehackernews.com/2022/03/new-linux-kernel-cgroups-vulnerability.html" target="_blank" rel="noopener noreferrer">The Hacker News — New Linux Kernel Cgroups Vulnerability Could Let Attackers Escape Container</a></li>
+<li><a href="https://ubuntu.com/security/CVE-2022-0492" target="_blank" rel="noopener noreferrer">Ubuntu Security — CVE-2022-0492</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> Day 76 moves to the identity and credential compromise family — a candidate is Uber's 2022 breach, where a compromised contractor's credentials and an MFA prompt-bombing campaign gave an attacker access to internal systems, a different family from today's container-escape topic.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Encrypt Data at Rest With Customer-Managed Keys, Not Defaults</h2>
+        
+            <h3>The Advice</h3>
+            <p>Encrypt every data store at rest with a key you control, not the provider's default key, and prove the key policy actually restricts who can use it.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Encryption at rest protects data sitting on disk, in a database, or in object storage, as opposed to data moving across a network. Without it, anyone who gets a copy of the underlying storage — a stolen drive, a misconfigured snapshot, a backup left somewhere it shouldn't be — can read the data directly, no application login required. Default encryption keys managed entirely by the cloud provider close part of that gap, but a default key's policy can't be tuned, so a team that relies on it has no way to prove which roles can actually decrypt sensitive data or to revoke that access independently of the provider.</p>
+<p>This is the failure mode behind a large share of cloud data-exposure incidents: a database snapshot, an exported backup, or a storage bucket gets copied or shared outside its intended boundary, and because encryption was either missing or tied to a key nobody controlled, the data inside is immediately readable by whoever has the copy. A customer-managed key with a tight policy and logged usage turns that same scenario into a non-event, because the attacker has the ciphertext but not the key.</p>
+<p>NIST SP 800-53's SC-28 control, &quot;Protection of Information at Rest,&quot; requires protecting the confidentiality of information stored on system components, and its SC-28(1) enhancement specifically calls out cryptographic protection with managed keys as the mechanism. AWS's own Well-Architected Framework, under SEC08-BP01, &quot;Implement secure key management,&quot; recommends customer-managed keys specifically for sensitive data where access control matters — regulated data, secrets, cross-account replicated data — precisely because you can write and audit the key policy yourself.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Create customer-managed keys per data classification</strong>, not one shared key for everything — separate keys for regulated data, secrets, and general workloads limit blast radius if one key's policy is ever misconfigured.</li>
+<li><strong>Write a key policy with separation of duties</strong>: the people who administer the key (create, rotate, delete) should not automatically be the people who can use it to encrypt or decrypt data.</li>
+<li><strong>Turn on automatic key rotation</strong> wherever the platform supports it, so a key's cryptographic material ages out without needing a manual re-encryption project.</li>
+<li><strong>Enforce encryption at the service level</strong>, not just at the account default — require it via policy (for example, deny unencrypted object writes or unencrypted volume creation) so a new resource can't silently skip it.</li>
+<li><strong>Verify it's working</strong>, not just enabled: pull a sample of storage resources and confirm each is tied to the expected customer-managed key, and check the key's usage logs to confirm only the roles you authorized are actually invoking it.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;The default key already encrypts everything — why add the overhead of managing our own?&quot; The senior-engineer rebuttal: default keys solve encryption, not control. You can't scope who uses a default key, you can't fully audit cross-account use of it, and you can't selectively revoke it for one application without affecting everything else sharing it. The modest operational cost of managing your own keys buys you the ability to prove, to an auditor or an incident responder, exactly who could have read that data — and that proof is the whole point for regulated or sensitive workloads.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf" target="_blank" rel="noopener noreferrer">NIST SP 800-53 Revision 5, Security and Privacy Controls — Control SC-28, Protection of Information at Rest</a></li>
+<li><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sec_protect_data_rest_key_mgmt.html" target="_blank" rel="noopener noreferrer">AWS Well-Architected Framework — SEC08-BP01, Implement Secure Key Management</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Error Budgets, and Why 100% Uptime Is the Wrong Target</h2>
+        
+            
+            <p>Here's a sentence that sounds backwards the first time you hear it: a well-run engineering team doesn't aim for 100 percent uptime. They aim for a little bit less, on purpose, and they write that number down. That idea is called an error budget, and once it clicks, it changes how you think about every outage you'll ever be part of.</p>
+<p>In plain English: an error budget is a target for how much a service is allowed to fail, measured over some period of time, without anyone treating it as an emergency. If a team sets a goal of 99.9 percent uptime, that's not a hope — it's a budget of about 43 minutes of downtime a month that's already been spent on purpose, before anything even breaks.</p>
+<p>Why does that matter in production? Because 100 percent uptime isn't just expensive — past a certain point, it's actually impossible, and chasing it anyway burns out engineers and freezes a team's ability to ship anything new, since every change becomes a risk to a number that was never realistic to begin with. The senior take is this: a junior engineer treats every outage as a failure to prevent. A senior engineer treats the error budget as a resource to spend wisely — some of it on real incidents, and some of it on purpose, by shipping changes fast and accepting the occasional blip that comes with moving quickly.</p>
+<p>Here's the failure mode a senior would flag: a team blows through its error budget for the month, and leadership's instinct is to announce a &quot;no more changes&quot; freeze as punishment. That's backwards. The budget being spent is the signal to slow down and fix reliability, not a scoreboard to feel bad about — and refusing to ever spend any of it just means the team stopped shipping anything risky at all, which has its own cost nobody's tracking.</p>
+<p>Think of it like a monthly entertainment budget. You don't aim to spend exactly zero dollars on fun — that's not frugal, that's just no life. You set an amount you're comfortable losing, spend it on purpose, and when you blow past it, that's the signal to pull back next month, not a moral failure.</p>
+<p>So here's a natural way to open this at work: &quot;Before we panic about this outage, where does it put us against this quarter's error budget?&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>An error budget converts a vague goal like &quot;be reliable&quot; into a specific, spendable number, which turns reliability into a decision you can actually manage instead of a feeling.</li>
+<li>Blowing through the budget is a signal to slow down and invest in stability; staying far under it for too long can be a signal the team is being too conservative and could be shipping faster.</li>
+<li>The concept reframes outages from pure failures into an expected cost of moving fast, which is a healthier way to run a postmortem than assigning blame.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;If your team blew through its entire error budget three weeks into the month, what would you actually do about it?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>A twelve-year-old piece of file-sharing software just became the entry point into attacks on security appliances, and a newly disclosed Linux kernel bug means a USB device can hand an attacker root access before you ever log in. Two stories today: a CISA deadline you need to know about, and a hardware-level flaw every Linux admin should understand even if they never hit it.</p>
+<p>Start with Rejetto HTTP File Server. CISA added CVE-2026-61500 to its Known Exploited Vulnerabilities catalog on November 30th. The flaw lets an unauthenticated attacker recover the server's session-cookie signing key from predictable values in its own login responses, forge a valid administrator session, and run arbitrary code — no password required. Versions 3.0.0 through 3.2.0 are affected. The threat-intelligence firm GreyNoise says a group it tracks as GT13 is using compromised HFS servers as a relay to go after Check Point security-management servers elsewhere on the network. Federal agencies have until December 3rd to patch, and the same catalog update added a TYPO3 content-management-system flaw, CVE-2026-125160, with a deadline of December 14th. My take: the HFS server itself usually wasn't the real target here — it was infrastructure an attacker borrowed to reach the actual target. That's exactly the kind of internet-facing software that sits forgotten in a corner of a network, right up until someone else's incident traces back through it.</p>
+<p>Which brings us to something every Linux admin should know, even if they never see it exploited. Researchers at the Italian security firm Drivesec disclosed a kernel flaw they're calling USB2Shell, tracked as CVE-2026-98232. It sits in a function called scsi_cdl_enable, part of Command Duration Limits support added back in Linux kernel 6.5. The kernel trusts length values a USB storage device reports about itself, so a deliberately malformed device can read a slice of kernel memory and overwrite one byte of its choosing. Researchers used that to defeat kernel address randomization and get the kernel to run an attacker-supplied command as root the moment the device is unplugged — no login, no mounted disk, just a USB port. It needs physical access, so this isn't an internet-facing emergency, but fixed kernels are already out: 6.6.158, 6.12.112, 6.18.54, and mainline 7.3. If you can't patch today, setting authorized_default to zero on your USB root hubs blocks new devices from authorizing at all. My read: physical access has always been treated as &quot;game over anyway&quot; for security purposes, but this is a reminder that game over doesn't have to mean instant and silent — a kiosk, a shared lab machine, or a workstation with open USB ports in a cleared facility is exactly the threat model this flaw targets.</p>
+<p>So here's the through-line: whether it's a file server quietly recruited into attacking someone else's appliances, or a USB port turning into a root shell, the attack surface you should actually worry about is never just the job you assigned a system — it's everything that system, or that port, can be made to do instead.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — Known Exploited Vulnerabilities Catalog</a> (primary)</li>
+<li><a href="https://securityaffairs.com/204439/security/u-s-cisa-adds-rejetto-http-file-server-and-typo3-cms-flaws-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">SecurityAffairs — U.S. CISA adds Rejetto HTTP File Server and TYPO3 CMS flaws to its Known Exploited Vulnerabilities catalog</a></li>
+<li><a href="https://www.rescana.com/post/rejetto-hfs-cve-2026-61500-exploited-and-in-cisa-kev-forged-admin-sessions-lead-to-rce-update-now" target="_blank" rel="noopener noreferrer">Rescana — Rejetto HFS CVE-2026-61500 Exploited and in CISA KEV: Forged Admin Sessions Lead to RCE</a></li>
+<li><a href="https://blog.ostorlab.co/usb2shell-linux-kernel-root-cve-2026-98232.html" target="_blank" rel="noopener noreferrer">Ostorlab — USB2Shell: Linux Kernel Root From a USB Device (CVE-2026-98232)</a> (primary)</li>
+<li><a href="https://cybersecuritynews.com/new-usb2shell-attack/" target="_blank" rel="noopener noreferrer">Cybersecurity News — New usb2shell Attack Let Hackers Gain Root Access with a Malicious USB</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
