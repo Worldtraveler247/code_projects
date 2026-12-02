@@ -47,15 +47,37 @@ function says(label, text, re){ check(label, re.test(text), "output was:\n" + te
 console.log("== model answers, replayed through the shell, must score 100% ==");
 ["A", "B"].forEach(v => { const s = session(); questions(v).forEach(q => { q.steps.forEach(s.run); full(key(q) + " (exam variant " + v + ")", s, key(q)); }); });
 
-console.log("== second answers (tasks 13 and 15), in place of the first, must score 100% too ==");
-check("tasks 13 and 15 each carry a second answer", X.EXAM.filter(q => q.alt).map(q => q.id).join() === "Q13,Q15");
+console.log("== second answers (tasks 5, 13 and 15), in place of the first, must score 100% too ==");
+check("tasks 5, 13 and 15 each carry a second answer", X.EXAM.filter(q => q.alt).map(q => q.id).join() === "Q5,Q13,Q15");
 (() => {
   const s = session(), ran = {};
   questions("A").forEach(q => { const from = s.lines.length; (q.alt || q.steps).forEach(s.run); ran[q.id] = s.lines.slice(from).join("\n"); if (q.alt) full(key(q) + " second answer", s, key(q)); });
+  const first5 = (() => { const r = session(); let o = ""; questions("A").forEach(q => { const from = r.lines.length; q.steps.forEach(r.run); if (q.id === "Q5") o = r.lines.slice(from).join("\n"); }); return o; })();
+  says("   task 5, second answer: the role from the collection runs", ran.Q5, /TASK \[redhat\.rhel_system_roles\.timesync : Generate chrony\.conf file\]/);
+  says("   task 5: the copied system role runs under its package name", first5, /TASK \[rhel-system-roles\.timesync : Generate chrony\.conf file\]/);
+  says("   task 5: every node reads back the server line the role wrote", first5, /serverd \| CHANGED \| rc=0 >>\nserver 172\.25\.254\.254 iburst/);
+  says("   task 5: chronyc sources lists that server", first5, /\^\* 172\.25\.254\.254/);
+  check("   task 5: no line of that answer is a simulator notice or an error", !/^sim:|Permission denied|No such file|FAILED/m.test(first5), first5);
   says("   the looped group task creates both groups, so no account fails for a missing group", ran.Q15, /item=opsmgr/);
   check("   and that run has no failed host", /PLAY RECAP/.test(ran.Q15) && !/failed=[1-9]|FAILED!/.test(ran.Q15), ran.Q15);
   says("   the lab's exam server answers on the control node", s.cmd("curl http://10.1.10.121/hwreport.empty"), /^Inventory host name\nTotal memory in MB/);
   says("   a file it does not hold is a 404", s.cmd("curl http://10.1.10.121/nothing.txt"), /404/);
+  (() => {
+    const r = session(); X.EXAM.slice(0, 4).forEach(q => q.steps.forEach(r.run)); r.cmd("mkdir -p roles");
+    says("   task 5: dnf install is refused to student", r.cmd("dnf install -y rhel-system-roles"), /superuser privileges/);
+    says("   task 5: before the package is installed there is no role to copy", r.cmd("cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ roles"), /cannot stat/);
+    says("   task 5: before the role runs, no node has a server line", r.cmd("ansible all -m command -a 'grep ^server /etc/chrony.conf'"), /servera \| FAILED \| rc=1/);
+    r.cmd("su -", ["redhat"]);
+    check("   task 5: su - is a root login shell in /root", r.sh.promptText() === "[root@control ~]# " && r.cmd("whoami") === "root");
+    r.cmd("dnf install -y rhel-system-roles"); r.cmd("cp /usr/share/doc/rhel-system-roles/timesync/example-single-pool-playbook.yml /home/student/ansible/timesync.yml"); r.cmd("exit");
+    check("   task 5: exit returns to student in the project directory", r.sh.promptText() === "[student@control ansible]$ ");
+    says("   task 5: a file root copied and did not hand over is root's, so student cannot edit it", r.cmd("vim timesync.yml"), /Permission denied/);
+    says("   task 5: and student cannot chown it", r.cmd("chown student:student timesync.yml"), /Operation not permitted/);
+    r.cmd("su -", ["redhat"]); r.cmd("chown student:student /home/student/ansible/timesync.yml"); r.cmd("exit");
+    check("   task 5: after chown as root, student can edit it", !/Permission denied/.test(r.write("timesync.yml", "- hosts: all\n")) && r.text("timesync.yml") === "- hosts: all\n");
+  })();
+  const np = replay("A", { Q5: () => Q("Q5").alt.slice(1) });
+  miss("Q5 the collection role without the package the task asks for", np, "Q5", /rhel-system-roles package is installed/);
   const t = replay("A", { Q13: edit("hwreport.yml", x => x.replace("content.example.com/rh294", "10.1.10.122")) });
   miss("Q13 a download address that is neither server", t, "Q13", /downloaded by the playbook/);
   const u = replay("A", { Q15: edit("users.yml", x => x.split("item.name").join("item.login")) });
@@ -88,9 +110,10 @@ s = replay("A", { Q1: edit("inventory", t => t.replace("[dev]\nservera", "[dev]\
 miss("Q1 misspelt host", s, "Q1", /servera is the only member/);
 says("   a run reports the host unreachable", s.cmd("ansible-navigator run issues.yml -m stdout"), /fatal: \[servrea\]: UNREACHABLE!/);
 s = replay("A", { Q4: st => st.filter(x => !/collection install/.test(x.sh || "")) });
-miss("Q4 collections never installed", s, "Q4", /installed under/); miss("Q9 then cannot run", s, "Q9A", /run to completion/); miss("Q5 then cannot run", s, "Q5", /run to completion/);
+miss("Q4 collections never installed", s, "Q4", /installed under/); miss("Q9 then cannot run", s, "Q9A", /run to completion/); full("Q5 does not need them: its role comes from the package", s, "Q5");
 says("   lvol cannot be resolved", s.cmd("ansible-navigator run lvm.yml -m stdout"), /couldn't resolve module\/action 'community.general.lvol'/);
-says("   the system role is not found", s.cmd("ansible-navigator run timesync.yml -m stdout"), /the role 'redhat.rhel_system_roles.timesync' was not found/);
+s = replay("A", { Q4: st => st.filter(x => !/collection install/.test(x.sh || "")), Q5: () => Q("Q5").alt.slice(1) });
+says("   with neither the collection nor the package, the system role is not found", s.cmd("ansible-navigator run timesync.yml -m stdout"), /the role 'redhat.rhel_system_roles.timesync' was not found/);
 s = replay("A", { Q7: st => st.map(x => x.vim === "role.yml" ? Object.assign({}, x, { vim: "roles/role.yml" }) : x) });
 miss("Q7 playbook saved in the wrong directory", s, "Q7", /role.yml is a valid playbook/);
 says("   the run cannot find it", s.lines.join("\n"), /ERROR! the playbook: role.yml could not be found/);

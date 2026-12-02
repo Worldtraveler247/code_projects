@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-SDghCQlqteDOr8nDL6GwCxa+FiEX2Nuvt/YabOpIOPM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-3uU8I/6MSwv/1Dp8NE90NZ8/aD9EtuVL4dPkc4zNHIo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -912,14 +912,30 @@ collections:
     const pb = "timesync.yml";
     const use = c => roleUses(D(c, pb)).filter(r => /^(redhat\.rhel_system_roles|fedora\.linux_system_roles)\.timesync$|^(rhel|linux)-system-roles\.timesync$/.test(r.name));
     const srv = r => (Array.isArray(r.vars.timesync_ntp_servers) ? r.vars.timesync_ntp_servers : []).filter(s => isObj(s) && String(s.hostname).trim() === "172.25.254.254");
-    return [ckShape(pb),
+    return [{ msg: "The rhel-system-roles package is installed on the control node", fn: c => sysRolesInstalled(c.env) }, ckShape(pb),
       { msg: "The timesync system role is applied", fn: c => use(c).length > 0 },
       { msg: "The role runs on all managed hosts", fn: c => use(c).some(r => sameSet(r.hosts, HOSTS)) },
       { msg: "The role is given 172.25.254.254 as its time server", fn: c => use(c).some(r => srv(r).length > 0) },
       { msg: "iburst is enabled for that time server", fn: c => use(c).some(r => srv(r).some(s => truthy(s.iburst))) },
       ckRoot(pb), ckRun(pb)];
   })(),
-  steps: [{ vim: "timesync.yml", text: `---
+  steps: [{ sh: "mkdir -p roles" }, { sh: "su -", input: ["redhat"] }, { sh: "dnf install -y rhel-system-roles" },
+    { sh: "cp -r /usr/share/ansible/roles/rhel-system-roles.timesync/ /home/student/ansible/roles" },
+    { sh: "chown -R student:student /home/student/ansible/roles/rhel-system-roles.timesync" },
+    { sh: "cp /usr/share/doc/rhel-system-roles/timesync/example-single-pool-playbook.yml /home/student/ansible/timesync.yml" },
+    { sh: "chown student:student /home/student/ansible/timesync.yml" }, { sh: "exit" },
+    { vim: "timesync.yml", text: `- hosts: all
+  become: true
+  vars:
+    timesync_ntp_servers:
+      - hostname: 172.25.254.254
+        iburst: yes
+  roles:
+    - rhel-system-roles.timesync
+` }, { sh: "ansible-playbook timesync.yml" },
+    { sh: "ansible all -m ansible.builtin.command -a 'grep ^server /etc/chrony.conf'" },
+    { sh: "ansible all -m ansible.builtin.command -a 'chronyc sources'" }],
+  alt: [{ sh: "sudo dnf install -y rhel-system-roles" }, { vim: "timesync.yml", text: `---
 - name: Configure time synchronization
   hosts: all
   become: true
@@ -1492,7 +1508,7 @@ function newEnv(){
 function fsIsDir(env, p){ const n = env.fs[p]; return !!n && !!n.d; }
 function fsIsFile(env, p){ const n = env.fs[p]; return !!n && !n.d; }
 function fsList(env, p){ const pre = p === "/" ? "/" : p + "/"; return Object.keys(env.fs).filter(k => k !== p && k.indexOf(pre) === 0 && k.slice(pre.length).indexOf("/") < 0).map(k => k.slice(pre.length)).sort(); }
-function fsWrite(env, p, text, v){ if (!fsIsDir(env, dirOf(p)) || fsIsDir(env, p)) return false; const n = { x: String(text) }; if (v !== undefined && v !== null) n.v = v; env.fs[p] = n; return true; }
+function fsWrite(env, p, text, v){ if (!fsIsDir(env, dirOf(p)) || fsIsDir(env, p)) return false; const n = { x: String(text) }; if (v !== undefined && v !== null) n.v = v; if (env.fs[p] && env.fs[p].o) n.o = 1; env.fs[p] = n; return true; }
 function fsMkdirP(env, p){ let cur = ""; for (const x of p.split("/").filter(Boolean)) { cur += "/" + x; if (!env.fs[cur]) env.fs[cur] = { d: 1 }; else if (!env.fs[cur].d) return false; } return true; }
 function fsRm(env, p){ const pre = p + "/"; Object.keys(env.fs).forEach(k => { if (k === p || k.indexOf(pre) === 0) delete env.fs[k]; }); }
 function fsCopy(env, src, dst){ Object.keys(env.fs).filter(k => k === src || k.indexOf(src + "/") === 0).forEach(k => { env.fs[dst + k.slice(src.length)] = JSON.parse(JSON.stringify(env.fs[k])); }); }
@@ -1537,12 +1553,37 @@ const SYSROLES = {
   logging: ["Set rsyslog_outputs", "Deploy the rsyslog configuration"]
 };
 const STUB_PY = "# (module source omitted in the practice environment)\n";
+const SYSROLE_STUB = "---\n# (role tasks omitted in the practice environment)\n";
+// What 'dnf install rhel-system-roles' puts on the control node: the roles under their package
+// names, the same roles as a collection, and the example playbooks in the documentation tree.
+const SYSROLES_RPM = "rhel-system-roles-1.21.2-1.el9_2.noarch", SYSROLES_DIR = "/usr/share/ansible/roles", SYSROLES_DOC = "/usr/share/doc/rhel-system-roles";
+function sysRolesInstalled(env){ return fsIsDir(env, SYSROLES_DIR + "/rhel-system-roles.timesync"); }
+function installSysRoles(env){
+  const c = { ns: "redhat", name: "rhel_system_roles", ver: "1.21.2" }, t = collTree(c);
+  fsPutTree(env, "/usr/share/ansible/collections/ansible_collections/redhat/rhel_system_roles", t);
+  Object.keys(t).filter(k => k.indexOf("roles/") === 0).forEach(k => { const p = SYSROLES_DIR + "/rhel-system-roles." + k.slice(6); fsMkdirP(env, dirOf(p)); env.fs[p] = { x: t[k] }; });
+  Object.keys(SYSROLES).forEach(r => fsPutTree(env, SYSROLES_DOC + "/" + r, { "README.md": t["roles/" + r + "/README.md"] }));
+  const ex = servers => "- hosts: \"{{ targets }}\"\n  vars:\n    timesync_ntp_servers:\n" + servers + "  roles:\n    - rhel-system-roles.timesync\n";
+  fsPutTree(env, SYSROLES_DOC + "/timesync", {
+    "example-single-pool-playbook.yml": ex("      - hostname: 2.pool.ntp.org\n        pool: yes\n        iburst: yes\n"),
+    "example-multiple-ntp-servers-playbook.yml": ex(["0", "1", "2"].map(n => "      - hostname: " + n + ".pool.ntp.org\n        iburst: yes\n").join(""))
+  });
+}
+// The time configuration of a managed node, as an ad hoc command would read it back.
+function chronyConf(node){
+  const src = node.ntp ? node.ntp.map(s => (s.p ? "pool " : "server ") + s.h + (s.i ? " iburst" : "")) : ["pool 2.rhel.pool.ntp.org iburst"];
+  return (node.ntp ? ["# Ansible managed", "#", "# system_role:timesync", ""] : ["# Use public servers from the pool.ntp.org project.", "# Please consider joining the pool (https://www.pool.ntp.org/join.html)."]).concat(src, ["", "# Allow the system clock to be stepped in the first three updates", "# if its offset is larger than 1 second.", "makestep 1.0 3", "", "# Enable kernel synchronization of the real-time clock (RTC).", "rtcsync", "", "# Record the rate at which the system clock gains/losses time.", "driftfile /var/lib/chrony/drift"]);
+}
+function chronySources(node){
+  const rows = (node.ntp || []).map((s, i) => (i ? "^+ " : "^* ") + s.h.padEnd(27) + "   3   6   377    " + (35 + i) + "    +11us[  +25us] +/-   15ms");
+  return ["MS Name/IP address         Stratum Poll Reach LastRx Last sample               ", "==============================================================================="].concat(rows);
+}
 function collTree(c){
   const t = { "MANIFEST.json": "{\n  \"collection_info\": {\n    \"namespace\": \"" + c.ns + "\",\n    \"name\": \"" + c.name + "\",\n    \"version\": \"" + c.ver + "\"\n  },\n  \"format\": 1\n}\n", "README.md": "# " + c.ns + "." + c.name + "\n\nVersion " + c.ver + ".\n" };
   const mods = COLL_MODS[c.ns + "." + c.name] || ["lvol", "lvg", "filesystem", "parted", "sefcontext", "timezone", "nmcli", "ini_file"];
   mods.forEach(m => { t["plugins/modules/" + m + ".py"] = STUB_PY; });
   if (c.name === "rhel_system_roles") Object.keys(SYSROLES).forEach(r => {
-    t["roles/" + r + "/tasks/main.yml"] = "---\n# (role tasks omitted in the practice environment)\n";
+    t["roles/" + r + "/tasks/main.yml"] = SYSROLE_STUB;
     t["roles/" + r + "/defaults/main.yml"] = r === "timesync" ? "---\ntimesync_ntp_servers: []\ntimesync_ptp_domains: []\ntimesync_dhcp_ntp_servers: false\ntimesync_step_threshold: -1.0\ntimesync_min_sources: 1\ntimesync_ntp_provider: \"\"\n" : "---\n# defaults file for " + r + "\n";
     t["roles/" + r + "/README.md"] = r === "timesync" ? TIMESYNC_README : "# " + r + "\n\nA RHEL system role. See the role's variables in defaults/main.yml.\n";
   });
@@ -1649,7 +1690,12 @@ function findRole(env, name, cpaths, rpaths){
   const parts = String(name).split(".");
   if (parts.length === 3) { const d = collDir(env, cpaths, parts[0], parts[1]); if (d && fsIsDir(env, d + "/roles/" + parts[2])) return { kind: "coll", name: name, role: parts[2], dir: d + "/roles/" + parts[2] }; return null; }
   if (String(name)[0] === "/") return fsIsDir(env, name) ? { kind: "dir", name: baseName(name), dir: name } : null;
-  for (const p of rpaths) if (fsIsDir(env, p + "/" + name)) return { kind: "dir", name: String(name), dir: p + "/" + name };
+  const sys = /^(?:rhel|linux)-system-roles\.(\w+)$/.exec(String(name));
+  for (const p of rpaths) if (fsIsDir(env, p + "/" + name)) {
+    const tm = env.fs[p + "/" + name + "/tasks/main.yml"];
+    if (sys && SYSROLES[sys[1]] && tm && tm.x === SYSROLE_STUB) return { kind: "coll", name: String(name), role: sys[1], dir: p + "/" + name };
+    return { kind: "dir", name: String(name), dir: p + "/" + name };
+  }
   return null;
 }
 function parseInventory(text){
@@ -1920,6 +1966,10 @@ function execPlays(env, doc, R, out){
             out("\n" + STARS("TASK [" + role.name + " : " + n + "]"));
             live.forEach(h => { if (!inh.become) return fatal(h, "{\"changed\": false, \"msg\": \"This command has to be run under the root user.\", \"results\": []}"); const s = rerun || /^Set /.test(n) ? "ok" : "changed"; out(s + ": [" + h + "]"); stat(h).ok++; if (s === "changed") stat(h).changed++; });
           });
+          if (role.role === "timesync" && !opts.check) {
+            const sv = Object.assign({}, vars, inh.rvars || {}).timesync_ntp_servers;
+            rhosts.filter(h => !dead[h]).forEach(h => { nodeOf(env, h).ntp = (Array.isArray(sv) ? sv : []).filter(isObj).map(x => ({ h: String(x.hostname), i: truthy(x.iburst), p: truthy(x.pool) })); });
+          }
           return;
         }
         const tasks = loadYamlFile(env, role.dir + "/tasks/main.yml"), hand = loadYamlFile(env, role.dir + "/handlers/main.yml");
@@ -2022,10 +2072,12 @@ function makeShell(env, io){
   let sink = null, sudo = false;
   const out = s => { if (sink) sink.push(String(s)); else io.out(String(s)); };
   const ask = (text, secret, cb) => { sh.pending = { text: text, secret: !!secret, cb: cb }; };
-  const rp = p => resolveP(env.cwd, p);
-  const canWrite = p => sudo || fsWritable(p);
+  const rp = p => resolveP(env.cwd, env.root ? String(p).replace(/^~(?=\/|$)/, "/root") : p);
+  const isRoot = () => sudo || !!env.root;
+  const rootOwned = p => { const n = env.fs[p] || env.fs[dirOf(p)]; return !!n && !!n.o; };
+  const canWrite = p => isRoot() || (fsWritable(p) && !rootOwned(p));
   const SIM = s => out("sim: " + s);
-  sh.promptText = () => sh.pending ? sh.pending.text : "[" + USER + "@" + CTL + " " + (env.cwd === HOME ? "~" : (baseName(env.cwd) || "/")) + "]$ ";
+  sh.promptText = () => sh.pending ? sh.pending.text : "[" + (env.root ? "root" : USER) + "@" + CTL + " " + (env.cwd === (env.root ? "/root" : HOME) ? "~" : (baseName(env.cwd) || "/")) + (env.root ? "]# " : "]$ ");
   sh.feed = (line, done) => {
     if (sh.pending) { const p = sh.pending; sh.pending = null; p.cb(line); return; }
     sh.exec(line, done);
@@ -2060,7 +2112,10 @@ function makeShell(env, io){
       if (!canWrite(redir.path)) { out("bash: " + redir.path + ": Permission denied"); return cb(false); }
       sink = [];
     }
+    // What a root login creates belongs to root; what student creates (a copy included) is student's.
+    const asRoot = !!env.root, had = new Set(Object.keys(env.fs));
     fn(tk, ok => {
+      Object.keys(env.fs).forEach(k => { if (had.has(k)) return; if (asRoot) env.fs[k].o = 1; else delete env.fs[k].o; });
       if (redir) { const body = sink.length ? sink.join("\n") + "\n" : ""; sink = null; fsWrite(env, redir.path, (redir.append && fsIsFile(env, redir.path) ? env.fs[redir.path].x : "") + body); }
       cb(ok !== false);
     });
@@ -2079,7 +2134,7 @@ function makeShell(env, io){
     }
     return { o: o, pos: pos, multi: multi };
   }
-  function lsLong(p, name){ const n = env.fs[p]; return (n.d ? "drwxr-xr-x. 2 " : "-rw-r--r--. 1 ") + USER + " " + USER + " " + String(n.d ? 4096 : (n.v !== undefined ? vaultText(n).length : String(n.x).length)).padStart(5) + " Jan 12 09:00 " + name; }
+  function lsLong(p, name){ const n = env.fs[p], who = n.o || !fsWritable(p) ? "root" : USER; return (n.d ? "drwxr-xr-x. 2 " : "-rw-r--r--. 1 ") + who + " " + who + " " + String(n.d ? 4096 : (n.v !== undefined ? vaultText(n).length : String(n.x).length)).padStart(5) + " Jan 12 09:00 " + name; }
   function download(url, cb){
     const r = REMOTE[url];
     if (!/^https?:\/\//.test(url)) return cb(null, "unsupported");
@@ -2089,7 +2144,7 @@ function makeShell(env, io){
   const CMDS = {
     pwd: (tk, cb) => { out(env.cwd); cb(true); },
     cd: (tk, cb) => {
-      const t = tk[1] === "-" ? env.prev : (tk[1] ? rp(tk[1]) : HOME);
+      const t = tk[1] === "-" ? env.prev : (tk[1] ? rp(tk[1]) : (env.root ? "/root" : HOME));
       if (!env.fs[t]) { out("bash: cd: " + tk[1] + ": No such file or directory"); return cb(false); }
       if (!env.fs[t].d) { out("bash: cd: " + tk[1] + ": Not a directory"); return cb(false); }
       env.prev = env.cwd; env.cwd = t; cb(true);
@@ -2189,11 +2244,35 @@ function makeShell(env, io){
     chmod: (tk, cb) => { const p = tk[tk.length - 1]; if (tk.length < 3 || !env.fs[rp(p)]) { out("chmod: cannot access '" + p + "': No such file or directory"); return cb(false); } cb(true); },
     clear: (tk, cb) => { io.clear(); cb(true); },
     history: (tk, cb) => { env.hist.forEach((h, i) => out(String(i + 1).padStart(5) + "  " + h)); cb(true); },
-    whoami: (tk, cb) => { out(sudo ? "root" : USER); cb(true); },
+    whoami: (tk, cb) => { out(isRoot() ? "root" : USER); cb(true); },
     hostname: (tk, cb) => { out(CTL + "." + DOMAIN); cb(true); },
-    id: (tk, cb) => { out("uid=1000(" + USER + ") gid=1000(" + USER + ") groups=1000(" + USER + "),10(wheel)"); cb(true); },
+    id: (tk, cb) => { if (isRoot()) { out("uid=0(root) gid=0(root) groups=0(root)"); return cb(true); } out("uid=1000(" + USER + ") gid=1000(" + USER + ") groups=1000(" + USER + "),10(wheel)"); cb(true); },
     date: (tk, cb) => { out(new Date().toString()); cb(true); },
-    exit: (tk, cb) => { SIM("this is the only terminal of the exam; it stays open"); cb(true); },
+    exit: (tk, cb) => {
+      if (!env.root) { SIM("this is the only terminal of the exam; it stays open"); return cb(true); }
+      env.root = false; env.prev = env.cwd; env.cwd = fsIsDir(env, env.suCwd) ? env.suCwd : HOME; delete env.suCwd; out("logout"); cb(true);
+    },
+    su: (tk, cb) => {
+      const a = tk.slice(1), login = a.some(x => x === "-" || x === "-l" || x === "--login"), name = a.filter(x => x[0] !== "-")[0] || "root";
+      if (name !== "root") { SIM("su is simulated for root only: su -"); return cb(false); }
+      const enter = () => { if (!env.root) env.suCwd = env.cwd; env.root = true; if (login) { fsMkdirP(env, "/root"); env.prev = env.cwd; env.cwd = "/root"; } cb(true); };
+      if (isRoot()) return enter();
+      ask("Password: ", true, pw => { if (!pw) { out("su: Authentication failure"); return cb(false); } enter(); });
+    },
+    chown: (tk, cb) => {
+      const f = flags(tk.slice(1), []), spec = f.pos[0], rec = f.o["-R"] || f.o["--recursive"]; let ok = true;
+      if (f.pos.length < 2) { out(spec ? "chown: missing operand after ‘" + spec + "’" : "chown: missing operand"); return cb(false); }
+      const who = String(spec).split(/[:.]/)[0], grp = String(spec).split(/[:.]/)[1];
+      for (const u of [who, grp]) if (u && u !== "root" && u !== USER) { out("chown: invalid " + (u === who ? "user" : "group") + ": ‘" + spec + "’"); return cb(false); }
+      f.pos.slice(1).forEach(p => {
+        const abs = rp(p);
+        if (!env.fs[abs]) { out("chown: cannot access '" + p + "': No such file or directory"); ok = false; return; }
+        if (!isRoot()) { out("chown: changing ownership of '" + p + "': Operation not permitted"); ok = false; return; }
+        if (!who) return;
+        Object.keys(env.fs).filter(k => k === abs || (rec && k.indexOf(abs + "/") === 0)).forEach(k => { if (who === "root") env.fs[k].o = 1; else delete env.fs[k].o; });
+      });
+      cb(ok);
+    },
     ssh: (tk, cb) => { SIM("logging in to a managed node is not simulated. Verify with Ansible commands here, and against a real lab afterwards."); cb(false); },
     vim: (tk, cb) => {
       const ps = tk.slice(1).filter(p => p[0] !== "-" && p[0] !== "+");
@@ -2263,8 +2342,25 @@ function makeShell(env, io){
       if (!hs.length) { out("[WARNING]: Could not match supplied host pattern, ignoring: " + pat + (f.o["--list-hosts"] ? "\n  hosts (0):" : "\n[WARNING]: No hosts matched, nothing to do")); return cb(!!f.o["--list-hosts"]); }
       if (f.o["--list-hosts"]) { out("  hosts (" + hs.length + "):\n" + hs.map(h => "    " + h).join("\n")); return cb(true); }
       const m = String(f.o["-m"] || f.o["--module-name"] || "command").split(".").pop();
-      if (m !== "ping") { SIM("ad hoc runs of the " + m + " module are not simulated, because that would need the state of the managed nodes. Simulated here: -m ping and --list-hosts."); return cb(false); }
       let ok = true;
+      if (m === "command" || m === "shell") {
+        const arg = String(f.o["-a"] || f.o["--args"] || "").trim(), w = arg.split(/\s+/).filter(x => x[0] !== "-" || x.length === 1);
+        let read = null;
+        if (/^chronyc\s+sources$/.test(arg)) read = n => chronySources(n);
+        else if (w[0] === "cat" && w.length === 2 && w[1] === "/etc/chrony.conf") read = n => chronyConf(n);
+        else if (w[0] === "grep" && w.length === 3 && w[2] === "/etc/chrony.conf") {
+          const pat = w[1].replace(/^(['"])(.*)\1$/, "$2"); let re; try { re = new RegExp(pat, /(^|\s)-\w*i/.test(arg) ? "i" : ""); } catch (e) { re = null; }
+          read = n => chronyConf(n).filter(l => re ? re.test(l) : l.indexOf(pat) >= 0);
+        }
+        if (!read) { SIM("ad hoc runs of the " + m + " module are simulated only for the time configuration of the managed nodes: 'chronyc sources', and grep or cat on /etc/chrony.conf."); return cb(false); }
+        hs.forEach(h => {
+          if (!knownHost(h)) { ok = false; out(h + " | UNREACHABLE! => {\n    \"changed\": false,\n    \"msg\": \"Failed to connect to the host via ssh: ssh: Could not resolve hostname " + h + ": Name or service not known\",\n    \"unreachable\": true\n}"); return; }
+          const lines = read(nodeOf(env, h));
+          if (lines.length) out(h + " | CHANGED | rc=0 >>\n" + lines.join("\n")); else { ok = false; out(h + " | FAILED | rc=1 >>\nnon-zero return code"); }
+        });
+        return cb(ok);
+      }
+      if (m !== "ping") { SIM("ad hoc runs of the " + m + " module are not simulated, because that would need the state of the managed nodes. Simulated here: -m ping, --list-hosts, and the command module for 'chronyc sources' and /etc/chrony.conf."); return cb(false); }
       hs.forEach(h => { if (knownHost(h)) out(h + " | SUCCESS => {\n    \"ansible_facts\": {\n        \"discovered_interpreter_python\": \"/usr/bin/python3\"\n    },\n    \"changed\": false,\n    \"ping\": \"pong\"\n}"); else { ok = false; out(h + " | UNREACHABLE! => {\n    \"changed\": false,\n    \"msg\": \"Failed to connect to the host via ssh: ssh: Could not resolve hostname " + h + ": Name or service not known\",\n    \"unreachable\": true\n}"); } });
       cb(ok);
     },
@@ -2437,7 +2533,17 @@ function makeShell(env, io){
   };
   CMDS.dnf = (tk, cb) => {
     if (tk[1] === "install" && tk.indexOf("ansible-navigator") > 0) { if (!sudo) { out("Error: This command has to be run with superuser privileges (under the root user on most systems)."); return cb(false); } out("Package ansible-navigator is already installed.\nDependencies resolved.\nNothing to do.\nComplete!"); return cb(true); }
-    SIM("dnf is not simulated beyond 'sudo dnf install ansible-navigator'"); cb(false);
+    const a = tk.slice(1).filter(x => x[0] !== "-");
+    if (a[0] === "install" && a.length === 2 && a[1] === "rhel-system-roles") {
+      if (!isRoot()) { out("Error: This command has to be run with superuser privileges (under the root user on most systems)."); return cb(false); }
+      if (sysRolesInstalled(env)) { out("Package " + SYSROLES_RPM + " is already installed.\nDependencies resolved.\nNothing to do.\nComplete!"); return cb(true); }
+      const head = "Dependencies resolved.\n================================================================================\n Package                 Arch        Version                Repository      Size\n================================================================================\nInstalling:\n rhel-system-roles       noarch      1.21.2-1.el9_2         appstream      2.3 M\n\nTransaction Summary\n================================================================================\nInstall  1 Package\n";
+      const go = () => { installSysRoles(env); out("Installed:\n  " + SYSROLES_RPM + "\n\nComplete!"); cb(true); };
+      out(head);
+      if (tk.indexOf("-y") > 0 || tk.indexOf("--assumeyes") > 0) return go();
+      return ask("Is this ok [y/N]: ", false, r => { if (/^y(es)?$/i.test(String(r).trim())) return go(); out("Operation aborted."); cb(false); });
+    }
+    SIM("dnf is simulated for two packages only: ansible-navigator and rhel-system-roles"); cb(false);
   };
   CMDS.podman = (tk, cb) => {
     if (tk[1] !== "login") { SIM("podman is not simulated beyond 'podman login'"); return cb(false); }
@@ -2446,7 +2552,7 @@ function makeShell(env, io){
   ["vi", "nano", "view"].forEach(a => { CMDS[a] = CMDS.vim; });
   ["less", "more"].forEach(a => { CMDS[a] = CMDS.cat; });
   CMDS.ll = (tk, cb) => CMDS.ls(["ls", "-l"].concat(tk.slice(1)), cb);
-  ["man", "python", "python3", "pip", "yum", "systemctl", "git", "grep", "find", "head", "tail", "sed", "awk", "scp", "ping", "su", "export", "source", "alias", "which"].forEach(n => { CMDS[n] = (tk, cb) => { SIM(n + " is not part of this practice terminal." + (n === "man" ? " Module documentation is available through ansible-doc." : "")); cb(false); }; });
+  ["man", "python", "python3", "pip", "yum", "systemctl", "git", "grep", "find", "head", "tail", "sed", "awk", "scp", "ping", "export", "source", "alias", "which"].forEach(n => { CMDS[n] = (tk, cb) => { SIM(n + " is not part of this practice terminal." + (n === "man" ? " Module documentation is available through ansible-doc." : "")); cb(false); }; });
   function stripNav(tk){ const o = []; for (let i = 0; i < tk.length; i++) { if (tk[i] === "-m" || tk[i] === "--mode") { i++; continue; } if (/^--mode=/.test(tk[i])) continue; o.push(tk[i]); } return o; }
   function runPlaybookCmd(tk, nav, cb){
     const valued = ["-i", "--inventory", "--vault-password-file", "--vault-pass-file", "--vault-id", "-l", "--limit", "-e", "--extra-vars", "-t", "--tags", "--skip-tags"].concat(PB_DROP_VALUE, nav ? NAV_DROP_VALUE : []);
@@ -3168,7 +3274,7 @@ function taskKey(q){ return q.id + (q.variant || ""); }
 // What each task needs to exist before it can be worked on its own.
 const PREREQ = { Q2: ["Q1"], Q3: ["Q1"], Q4: ["Q1"], Q5: ["Q1", "Q4"], Q6: ["Q1"], Q7: ["Q1"], Q8: ["Q1", "Q6"], Q9: ["Q1", "Q4"], Q10: ["Q1"], Q11: ["Q1"], Q12: ["Q1"], Q13: ["Q1"], Q14: ["Q1"], Q15: ["Q1", "Q14"], Q16: ["Q1"] };
 // Directories a task creates beyond the files it is named for.
-const EXTRA = { Q4: ["collections"], Q6: ["roles/balancer", "roles/phpinfo"], Q7: ["roles/apache"] };
+const EXTRA = { Q4: ["collections"], Q5: ["roles/rhel-system-roles.timesync"], Q6: ["roles/balancer", "roles/phpinfo"], Q7: ["roles/apache"] };
 function byId(id){ return QUESTIONS.find(q => q.id === id); }
 function resetTask(q){
   const env = store.env;
@@ -3180,7 +3286,8 @@ function resetTask(q){
 }
 // Replay one correct solution of a task without printing it, to stand up what another task depends on.
 function applySteps(q){
-  const env = store.env, cwd = env.cwd, hist = env.hist.slice(), queue = [];
+  const env = store.env, cwd = env.cwd, hist = env.hist.slice(), queue = [], root = env.root;
+  env.root = false;
   const s2 = makeShell(env, { out: () => {}, clear: () => {}, edit: (req, done) => { const t = queue.shift(); if (t !== undefined && !req.ro) s2.save(req, t); done(); } });
   env.cwd = PROJ;
   q.steps.forEach(st => {
@@ -3189,7 +3296,7 @@ function applySteps(q){
     else { if (st.text !== undefined) queue.push(st.text); s2.feed(st.sh); (st.input || []).forEach(x => { if (s2.pending) s2.feed(x); }); }
     s2.pending = null;
   });
-  env.hist = hist; env.cwd = cwd;
+  env.hist = hist; env.cwd = cwd; env.root = root;
 }
 function isDone(q){ const g = gradeQuestion(q, store.env); return g.got === g.of; }
 // Build the tasks this one depends on, where they are not already in place. Returns what was built.
@@ -3253,7 +3360,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>Jump in.</b> The <b>Jump in</b> switch in the top bar does the setting up for you. While it is on, opening any task builds everything that task depends on and puts the terminal in the project directory, so you can go straight to the task you want to practise and move from one to another in any order. The task itself is always left for you to do. It is off until you turn it on.</p>"
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
-  + "<p><b>Second answers.</b> Tasks 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. The second answers were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. On the real exam, read the file you download and use the keys it has.</p>"
+  + "<p><b>Second answers.</b> Tasks 5, 13 and 15 show two answers under <b>Reveal answer</b>, and either one passes. Task 5 asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. Its first answer does that as root, copies the timesync role and its example playbook into the project, hands both to <code>student</code>, and reads the result back with two ad hoc commands; its second answer installs the package with <code>sudo</code> and uses the role from the collection of task 4. For the first, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
