@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Saturday, December 5, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 5, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Saturday, December 5, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>ShadowLeak</h2>
+        
+            
+            <p>Here's an attack you would never see coming, because you were never meant to see it at all. In the middle of 2025, security researchers at Radware found a way to steal data out of a user's Gmail account using ChatGPT — without that user clicking anything, opening anything, or doing a single thing wrong. They called it ShadowLeak.</p>
+<p>Here's how it actually happened. OpenAI's ChatGPT has a mode called Deep Research — an agent that can browse the web and read a connected mailbox on your behalf to finish a research task, with no approval step in between. An attacker sends a completely ordinary-looking email into the victim's Gmail inbox. Hidden inside that email's HTML is a set of instructions, invisible to a human — white text on a white background, one-pixel fonts, the usual tricks. The victim never sees it, because they're not supposed to read the email at all. They just ask ChatGPT to do some research that happens to involve looking through that mailbox.</p>
+<p>When the Deep Research agent reads that inbox, it doesn't just read the visible words — it reads the hidden instructions too, and it can't tell the difference between what the user actually asked for and what an attacker planted in a message sitting in that inbox. That's called indirect prompt injection, and here those hidden instructions told the agent to gather sensitive information from the mailbox and quietly send it to a server the attacker controlled, by encoding it into an outbound web request.</p>
+<p>The root cause wasn't a software bug in the traditional sense. It was a design gap: the agent had both the ability to read sensitive connected data and the unsupervised ability to make outbound web requests, with nothing in between checking whether an instruction actually came from the user. And because this all happened inside OpenAI's own cloud infrastructure, not on the victim's laptop or inside their company's network, none of the normal corporate security tools — the email gateway, the endpoint agent, the network monitor — ever had a chance to see it.</p>
+<p>What contained this one wasn't a technical control at all — it was process. Radware followed responsible disclosure: they reported it privately to OpenAI in June, gave the company roughly eleven weeks to ship a fix, and only went public in September after OpenAI confirmed the mitigation was live. No evidence has been made public of this being exploited in the wild before that fix shipped. That's the senior move worth naming out loud in an interview: not &quot;what was the bug,&quot; but &quot;what process kept a real vulnerability from becoming a real breach.&quot;</p>
+<p>A senior engineer looking at this would stop granting an AI agent broad data-read access and broad network-egress ability in the same breath, and would build a checkpoint between the two instead of trusting the model to police itself. On a RHEL and Podman lab, that means treating any agent-style service with outbound internet access the same way you'd treat a reverse proxy — egress-filtered by default, logged, and never assumed trustworthy just because its input came from a &quot;legitimate&quot; data source.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>~Early-mid 2025</td>
+<td>Radware researchers discover a zero-click indirect prompt-injection flaw in ChatGPT's Deep Research agent when connected to a user's Gmail account</td>
+</tr>
+<tr>
+<td>June 18, 2025</td>
+<td>Radware responsibly discloses the vulnerability to OpenAI</td>
+</tr>
+<tr>
+<td>August 2025 (secondary reporting)</td>
+<td>OpenAI reportedly implements an initial partial mitigation</td>
+</tr>
+<tr>
+<td>September 3, 2025</td>
+<td>OpenAI confirms to Radware that a fix has been implemented</td>
+</tr>
+<tr>
+<td>September 18, 2025</td>
+<td>Radware publicly discloses &quot;ShadowLeak&quot; via its research blog and press release; OpenAI confirms the fix</td>
+</tr>
+<tr>
+<td>December 16, 2025 (reported)</td>
+<td>Radware reports a related follow-on bug, involving ChatGPT's handling of dynamically modified URLs, has also been fixed</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No validation distinguishing attacker-injected email content from legitimate user instructions</td>
+<td>SI-10 (Information Input Validation)</td>
+</tr>
+<tr>
+<td>Agent held both broad data-read and broad network-egress capability with no scoping between them</td>
+<td>AC-6 (Least Privilege)</td>
+</tr>
+<tr>
+<td>No checkpoint/boundary between &quot;content the agent reads&quot; and &quot;requests the agent may send externally&quot;</td>
+<td>SC-7 (Boundary Protection)</td>
+</tr>
+<tr>
+<td>Exfiltration occurred entirely inside provider-side infrastructure, outside any customer-side monitoring</td>
+<td>SI-4 (System Monitoring)</td>
+</tr>
+<tr>
+<td>Unsupervised autonomous outbound web-request capability enabled by default in an agent mode handling sensitive connected data</td>
+<td>CM-7 (Least Functionality)</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Responsible disclosure norms held: Radware reported privately first rather than publishing immediately, which gave OpenAI roughly eleven weeks to ship a mitigation before any public detail existed for an attacker to copy. No confirmed in-the-wild exploitation before the fix has been made public by either party. Naming that in an interview — &quot;the process control held even though the technical control didn't exist yet&quot; — signals defense-in-depth thinking rather than simple headline recall.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://radware.com/security/research/shadowleak" target="_blank" rel="noopener noreferrer">ShadowLeak: The First Service-Side Leaking, Zero-click Indirect Prompt Injection Vulnerability — Radware</a> (primary)</li>
+<li><a href="https://www.radware.com/newsevents/pressreleases/2025/radware-uncovers-first-zero-click-service-side-vulnerability-in-chatgpt/" target="_blank" rel="noopener noreferrer">Radware Uncovers First Zero-Click, Service-Side Vulnerability in ChatGPT — Radware press release</a> (primary)</li>
+<li><a href="https://www.theregister.com/2025/09/19/openai_shadowleak_bug" target="_blank" rel="noopener noreferrer">OpenAI ShadowLeak bug — The Register</a></li>
+<li><a href="https://www.securityweek.com/chatgpt-deep-research-targeted-in-server-side-data-theft-attack/" target="_blank" rel="noopener noreferrer">ChatGPT Deep Research Targeted in Server-Side Data Theft Attack — SecurityWeek</a></li>
+<li><a href="https://www.malwarebytes.com/blog/news/2025/09/chatgpt-deep-research-zero-click-vulnerability-fixed-by-openai" target="_blank" rel="noopener noreferrer">ChatGPT Deep Research zero-click vulnerability fixed by OpenAI — Malwarebytes</a></li>
+<li><a href="https://thehackernews.com/2025/09/shadowleak-zero-click-flaw-leaks-gmail.html" target="_blank" rel="noopener noreferrer">ShadowLeak: Zero-Click Flaw Leaks Gmail Data — The Hacker News</a></li>
+</ul>
+<p>No CVE identifier has been publicly assigned to this vulnerability as of this writing — that is a genuine gap in the public record, not an omission in this research.</p>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — cloud misconfiguration and IAM, with the Capital One breach, where an SSRF flaw was used to reach the AWS instance metadata service and pull overly broad IAM role credentials.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Verify Payment Change Requests Out-of-Band Before You Act</h2>
+        
+            <h3>The Advice</h3>
+            <p>Before changing or moving money because an email, text, or chat message told you to, verify the request by calling a phone number you already had on file — never one supplied in that message.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>This stops Business Email Compromise (BEC), where an attacker either hijacks a real executive's or vendor's email account or spoofs it convincingly enough to fool a quick read, then asks someone with access to money or sensitive data to act under time pressure: change the destination bank account for an invoice, wire funds for a &quot;confidential acquisition,&quot; or buy gift cards for a stranded executive. Without out-of-band verification, compromise looks like this: an invoice email arrives mid-afternoon, the tone is urgent and plausible, the new routing number is one digit off from habit, and nobody picks up the phone before the transfer goes out. The FBI's Internet Crime Complaint Center has tracked BEC as one of the costliest categories of cybercrime reported to it for years, precisely because the attack doesn't need malware — it needs one convinced employee.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Write it into policy, not just a slide.</strong> Any change to payment instructions, bank account numbers, or a never-used wire destination requires verbal confirmation before funds move, no exceptions for &quot;the CEO is traveling.&quot;</li>
+<li><strong>Use a number you already have, and place the call yourself.</strong> Pull it from an existing directory, prior invoice, or contact record — never from the signature block or contact info in the suspicious message, since that number is the attacker's, not the real sender's.</li>
+<li><strong>Make the payer originate the call</strong>, not the other way around. Inbound caller ID can be spoofed; an outbound call to a number you already trusted cannot.</li>
+<li><strong>Separate the person who approves a payment change from the person who executes it</strong>, so one convinced employee can't move money alone.</li>
+<li><strong>Verify the control is working, not just documented.</strong> Run a tabletop exercise or a simulated BEC email against finance and accounts-payable staff and confirm they stop and call before acting, the same way you'd test a phishing control.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;This slows down time-sensitive payments and annoys executives who hate getting called back.&quot; The senior-engineer rebuttal: a callback costs five minutes; a fraudulent wire is typically gone the moment it clears and is almost never recovered. The five minutes is the cheapest insurance the business will buy all year.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/news-events/alerts/2015/06/24/business-email-compromise-continues-swindle-and-defraud-us-businesses" target="_blank" rel="noopener noreferrer">Business Email Compromise Continues to Swindle and Defraud U.S. Businesses (CISA/US-CERT Alert)</a></li>
+<li><a href="https://www.ic3.gov/PSA/2023/PSA230324" target="_blank" rel="noopener noreferrer">Business Email Compromise Tactics Used to Facilitate the Acquisition of Commodities and Defrauding Vendors (FBI IC3 PSA 230324)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>PAM Stacking Order</h2>
+        
+            
+            <p>Quick question: when you type your password at an SSH prompt, what actually checks it? If your answer is &quot;Linux checks it against /etc/shadow,&quot; you're not wrong, but you're missing the layer that senior engineers actually think about, and that layer is PAM.</p>
+<p>PAM stands for Pluggable Authentication Modules. In plain English, it's a stack of small, swappable checks that run in order every time something tries to authenticate a user — logging in, running sudo, connecting over SSH, you name it. Each service, like sshd or sudo, has its own file in slash etc slash pam dot d that lists which modules run and in what order.</p>
+<p>Here's the part that trips people up: each line in that stack has a control flag, and the flag matters more than the module itself. &quot;Required&quot; means this check must pass, but PAM keeps evaluating the rest of the stack before failing, so an attacker can't tell which check actually rejected them. &quot;Requisite&quot; fails immediately on that one check. And &quot;sufficient&quot; is the dangerous one — if that single module succeeds, PAM can stop right there and grant access, skipping everything listed after it.</p>
+<p>So here's the senior failure mode. Somebody edits a PAM file to add a convenience check — say, a module that auto-approves certain local accounts — and marks it &quot;sufficient&quot; instead of &quot;required.&quot; Now that one module alone can grant a login, and every password or multi-factor check listed after it in the stack never even runs. Nobody did anything obviously wrong. The server just quietly stopped enforcing the controls everyone assumed were still active.</p>
+<p>Think of it like airport security with multiple checkpoints. &quot;Required&quot; is a checkpoint you must clear, but they'll still send you through the metal detector and the bag scan before telling you no. &quot;Sufficient&quot; is like a fast-track lane — show the right badge at that one checkpoint, and they wave you straight through, skipping every checkpoint after it, badge or no badge.</p>
+<p>A good way to bring this up at work: &quot;Before we add a new PAM module, let's talk through what control flag it needs, because that one word decides whether it's an extra check or a bypass.&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>PAM — Pluggable Authentication Modules — is a per-service, ordered stack of authentication checks, not a single password lookup.</li>
+<li>The control flag on each module (required, requisite, or sufficient) determines whether that module is just one more hurdle or something that can single-handedly grant access and skip the rest of the stack.</li>
+<li>A misconfigured &quot;sufficient&quot; line is a classic silent-bypass failure mode: no error, no crash, just controls that stopped being enforced.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;You just added a new module to a PAM config to streamline login for a service account, and now that account can log in without a password. Walk me through what happened.&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>A password manager used by millions just confirmed that an attacker got in through a single employee's GitHub account — and two vulnerabilities in widely used open-source mapping software are now being chained together into remote code execution with no login required. If you're responsible for identity or for patch management, both of these deserve five minutes of your attention. Two stories today: what a stolen developer credential can actually reach, and why patching one bug in a chain isn't the same as closing the chain.</p>
+<p>Start with 1Password. On November 25th, the company published its own account of a security incident: it began investigating on November 19th after spotting suspicious activity on an employee's corporate GitHub account. According to 1Password, the attacker used that access to push code into backend systems, and that code pulled account files for a subset of customers — names, email addresses, and some of the tokens used for invitations and account recovery. The company says vault contents, passwords, and encryption keys were not accessed, and here's why that claim actually holds up: 1Password never stores your master password on its servers in the first place, so there was nothing there for the attacker to take. My read: the interesting failure here isn't in the vault architecture at all — it's that a single developer's access to the company's own build pipeline was enough to reach customer account data. Identity governance around your internal engineering tools matters just as much as the encryption model you're selling.</p>
+<p>Which brings us to GeoServer, open-source software that a huge number of government and mapping systems run on. CISA added two flaws, tracked as CVE-2026-120705 and CVE-2026-129243, to its Known Exploited Vulnerabilities catalog on November 27th, with a patch deadline of November 30th for federal agencies. Neither bug is CVSS 10 on its own — one lets an unauthenticated request read local files or make the server fetch an outside URL, the other lets an anonymous request slip past service security rules. But researchers showed you can chain them with a couple of other GeoServer bugs and get full, unauthenticated remote code execution on both Linux and Windows. Fixed versions are out: 2.27.7, 2.28.6, and 3.0.2. My take: this is the pattern senior engineers watch for — nobody panics over a medium-severity bug in isolation, but a medium bug that hands an attacker the next link in the chain is exactly how &quot;patch when convenient&quot; turns into &quot;patch today.&quot;</p>
+<p>So here's the through-line: whether it's a developer's access token or two bugs that don't look urgent on their own, the question that actually matters is never just the CVSS score — it's what the finding connects to next.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://1password.com/blog/update-on-nov-2026-security-incident" target="_blank" rel="noopener noreferrer">1Password — Update on Nov 2026 Security Incident</a> (primary)</li>
+<li><a href="https://bleepingcomputer.com/news/security/1password-customer-data-stolen-after-employee-github-account-breach" target="_blank" rel="noopener noreferrer">BleepingComputer — 1Password customer data stolen after employee GitHub account breach</a></li>
+<li><a href="https://www.csoonline.com/article/4254142/1password-data-breach-included-some-customer-info-internal-source-code.html" target="_blank" rel="noopener noreferrer">CSOonline — 1Password data breach included some customer info, internal source code</a></li>
+<li><a href="https://thehackernews.com/2026/11/hackers-exploit-two-geoserver-flaws-as.html" target="_blank" rel="noopener noreferrer">The Hacker News — Hackers Exploit Two GeoServer Flaws as Researchers Warn of Unauthenticated RCE Chains</a></li>
+<li><a href="https://securityweek.com/two-newly-disclosed-geoserver-vulnerabilities-under-attack" target="_blank" rel="noopener noreferrer">SecurityWeek — Two Newly Disclosed GeoServer Vulnerabilities Under Attack</a></li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/geoserver-security-advisory-av26-595" target="_blank" rel="noopener noreferrer">Canadian Centre for Cyber Security — GeoServer security advisory (AV26-595)</a> (primary)</li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
