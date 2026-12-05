@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Sunday, December 6, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 6, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Sunday, December 6, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Miasma npm Supply Chain Worm</h2>
+        
+            
+            <p>Here's a supply chain attack that walked in through the front door, because it carried the right paperwork. On June 1, 2026, attackers compromised the build pipeline behind a set of Red Hat npm packages and used Red Hat's own legitimate publishing process to ship malware that looked completely authentic. Red Hat calls this one Miasma, and it's worth your attention even if you've never touched a line of JavaScript, because the lesson sits squarely in CI/CD trust, not in any one line of application code.</p>
+<p>Here's how it actually happened. The compromise started inside the CI/CD pipeline — short for continuous integration and continuous delivery — behind RedHatInsights/javascript-clients, the build system for packages published under the @redhat-cloud-services namespace on npm, the package registry most JavaScript projects pull their dependencies from. Attackers got into that pipeline and published malicious versions of 32 packages through the real GitHub Actions OIDC publishing workflow — OIDC meaning OpenID Connect, the standard that lets a CI pipeline prove its identity and publish without a human typing in a password. That detail matters: because the packages came out through the legitimate automated process, they carried authentic provenance signatures, the cryptographic paperwork meant to prove a package is trustworthy. Anyone checking that signature would have seen exactly what they were trained to look for.</p>
+<p>Once installed, these packages ran an npm preinstall hook automatically, no developer had to run anything by hand. That hook pulled down a heavily obfuscated, encrypted dropper, which fetched the Bun JavaScript runtime and executed a second-stage payload across Linux, macOS, and Windows, with CI and CD runners as the main target. From there it harvested credentials for GitHub, npm, AWS, Azure, GCP, HashiCorp Vault, Kubernetes, and CircleCI, scraped secrets straight out of GitHub Actions runner memory, and on developer machines grabbed SSH keys and browser data. It even validated stolen Anthropic API keys to confirm they still worked. Then it tried to spread itself, forging that same kind of provenance to republish itself under other maintainers' names.</p>
+<p>The root cause here wasn't a password written on a sticky note. It was a CI/CD pipeline that held enough trust to publish packages to the public internet on its own, with no additional check on whether a given publish event was something a human actually intended.</p>
+<p>What actually held matters more than the scary parts. Red Hat's own security bulletin confirms the Red Hat Enterprise Linux distribution itself was never touched, and neither were managed services like OpenShift Dedicated and ROSA, because the compromised pipeline built a web-console frontend package, not the operating system or its core supply chain. And Microsoft's own security researchers caught the campaign and reported it to npm, which pulled the packages and locked down the namespace within days.</p>
+<p>So here's my read: a senior engineer looking at this would treat any CI/CD pipeline with publish authority as a privileged production system, not a convenience script, gated by required human review, with install-time script execution disabled by default rather than trusted implicitly. On a RHEL and Podman lab, that means running dependency installs with scripts disabled until a package's behavior has actually been checked.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2025–2026</td>
+<td>A family of related npm worm campaigns, nicknamed &quot;Shai-Hulud,&quot; proliferates across multiple waves and namespaces throughout 2026</td>
+</tr>
+<tr>
+<td>Jun 1, 2026</td>
+<td>Attackers compromise the RedHatInsights/javascript-clients CI/CD pipeline and publish malicious versions of 32 @redhat-cloud-services npm packages through the legitimate GitHub Actions OIDC publishing workflow</td>
+</tr>
+<tr>
+<td>Jun 1–2, 2026</td>
+<td>Microsoft security researchers identify the campaign, name it &quot;Miasma,&quot; and share their findings with the npm team</td>
+</tr>
+<tr>
+<td>Jun 2, 2026</td>
+<td>Microsoft publishes its technical analysis, &quot;Preinstall to persistence: Inside the Red Hat npm Miasma credential-stealing campaign&quot;</td>
+</tr>
+<tr>
+<td>Jun 1–3, 2026</td>
+<td>npm and GitHub remove the affected repositories, add protections to the @redhat-cloud-services namespace, and invalidate npm tokens that had write access or 2FA bypass</td>
+</tr>
+<tr>
+<td>Jun 3, 2026</td>
+<td>Red Hat publishes/updates security bulletin RHSB-2026-006, &quot;Supply chain compromise of @redhat-cloud-services npm packages,&quot; listing the status as resolved</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: independent write-ups differ slightly on the exact count of malicious package versions (figures cited range from roughly 90 to 96 versions across the 32 packages); this script uses the 32-package figure that is consistent across Red Hat's own bulletin and Microsoft's analysis.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The CI/CD pipeline held unreviewed authority to auto-publish packages to the public registry, with no human approval gate before a release went live</td>
+<td>CM-3 — Configuration Change Control</td>
+</tr>
+<tr>
+<td>2</td>
+<td>npm preinstall scripts executed automatically on install with no default restriction, letting the dropper run before any human reviewed the new package version</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Cryptographic provenance (OIDC-issued, SLSA-style signatures) was treated as sufficient proof of trustworthiness, with no independent check that the publishing event itself was legitimate</td>
+<td>SA-12 — Supply Chain Risk Management</td>
+</tr>
+<tr>
+<td>4</td>
+<td>CI/CD runner credentials — GitHub, npm, cloud, Vault, and Kubernetes tokens — were broadly reachable from process memory, with no scoping limiting what a single compromised pipeline run could harvest</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Detection of the mass-publish event relied on an external third party (Microsoft) rather than Red Hat's or npm's own monitoring flagging the anomaly</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>The blast radius stopped at the edge of one npm namespace. Red Hat's own bulletin confirms the Red Hat Enterprise Linux distribution itself, and managed cloud services including OpenShift Dedicated, ROSA, ACS Cloud Service, and Ansible Automation Platform on Cloud, were all unaffected, because the compromised pipeline built a web-console frontend package with its own separate release path, not the operating system's core supply chain. That separation is worth naming specifically in an interview: it's architectural segmentation between a product's different supply chains limiting how far one compromised pipeline could reach. On top of that, npm and GitHub's response was fast once Microsoft's researchers flagged the campaign, pulling the packages and locking the namespace within roughly two days of discovery.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://access.redhat.com/security/vulnerabilities/RHSB-2026-006" target="_blank" rel="noopener noreferrer">RHSB-2026-006 — Supply chain compromise of @redhat-cloud-services npm packages — Red Hat</a> (primary)</li>
+<li><a href="https://www.microsoft.com/en-us/security/blog/2026/06/02/preinstall-persistence-inside-red-hat-npm-miasma-credential-stealing-campaign/" target="_blank" rel="noopener noreferrer">Preinstall to persistence: Inside the Red Hat npm Miasma credential-stealing campaign — Microsoft Security Blog</a> (primary)</li>
+<li><a href="https://thehackernews.com/2026/06/miasma-supply-chain-attack-compromises.html" target="_blank" rel="noopener noreferrer">Miasma Supply Chain Attack Compromises Red Hat npm Packages with Credential-Stealing Worm — The Hacker News</a></li>
+<li><a href="https://www.upwind.io/blog/miasma-npm-supply-chain-worm-redhat-credential-harvest" target="_blank" rel="noopener noreferrer">Miasma: A Worming npm Supply Chain Attack on Red Hat Cloud Services — Upwind</a></li>
+<li><a href="https://research.jfrog.com/post/shai-hulud-miasma-redhat-cloud-services/" target="_blank" rel="noopener noreferrer">Shai-Hulud - Miasma: The Spreading Blight Hits Red Hat npm Packages — JFrog Security Research</a></li>
+<li><a href="https://snyk.io/blog/miasma-supply-chain-attack-malicious-code-redhat-cloud-services-npm-packages/" target="_blank" rel="noopener noreferrer">Miasma Attack Hits Red Hat npm Packages — Snyk</a></li>
+<li><a href="https://www.aikido.dev/blog/red-hat-npm-packages-compromised-credential-stealing-worm" target="_blank" rel="noopener noreferrer">Red Hat npm Packages Compromised to Spread a Credential-Stealing Worm — Aikido</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — identity and credential compromise, with the 2018 Marriott/Starwood breach (roughly 500 million guest records, traced to a Starwood reservation system compromised years before the 2016 acquisition) as a candidate; confirmed absent from this folder as of this writing.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Enforce AWS Service Control Policies as Organization-Wide Guardrails</h2>
+        
+            <h3>The Advice</h3>
+            <p>Attach Service Control Policies at the AWS Organizations level so no account, including its root user, can disable logging, leave approved regions, or exceed the permissions your organization allows — no matter what any individual IAM policy grants.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Service Control Policies (SCPs) set the maximum permissions available across an entire AWS Organization, an organizational unit (OU), or a single account. They don't grant access on their own — the permission a user or role actually gets is the intersection of what its IAM policy allows and what the SCP permits. That distinction matters because SCPs reach every IAM user and role in a member account, including that account's root user, which is something a normal IAM permission boundary can't do since a permission boundary only caps one role or user at a time. Without an org-wide guardrail, a single compromised IAM admin, or just one careless developer with an over-broad policy, can disable CloudTrail, open a bucket to the public, or spin up resources in a region nobody monitors — and nothing stops them, because IAM alone was never designed to be the backstop. Misconfigured permissions and unrestricted admin access are a recurring theme in cloud breach post-mortems, which is exactly the gap SCPs are built to close.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Build an OU structure first</strong> — Security, Workloads, Sandbox, Suspended — so SCPs attach once at the OU level and every new account dropped into that OU inherits the guardrail automatically, rather than relying on someone remembering to attach it per account.</li>
+<li><strong>Start from explicit denies, not a blank slate.</strong> AWS Organizations ships every account with a default <code>FullAWSAccess</code> policy; add targeted deny SCPs for known-bad actions — disabling CloudTrail or GuardDuty, leaving the organization, operating outside approved regions, removing S3 Block Public Access.</li>
+<li><strong>Carve out a break-glass exception before you enforce anything.</strong> Use a condition like <code>aws:PrincipalArn</code> to exempt one designated admin role from the deny SCPs, so a policy mistake can't lock every account's administrators out at once.</li>
+<li><strong>Roll out through a sandbox OU first.</strong> Test each new SCP against throwaway accounts, confirm normal workloads still function, then promote it to production OUs.</li>
+<li><strong>Verify the control is actually working, not just attached.</strong> Have someone attempt the denied action — try to disable GuardDuty or launch an instance in a blocked region — and confirm it fails with an <code>AccessDenied</code> error whose CloudTrail event shows the SCP, not the IAM policy, as the source of the denial.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;This will break legitimate workloads or lock out our own admins.&quot; The senior-engineer rebuttal: that's why you roll out from <code>FullAWSAccess</code>, test in a sandbox OU, and build the break-glass exception in before the first deny SCP ever goes live. The actual alternative — no org-wide ceiling on permissions — means one compromised credential or one bad IAM policy can disable your logging and monitoring everywhere at once. A tested guardrail with an escape hatch is far cheaper than that.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html" target="_blank" rel="noopener noreferrer">Service control policies (SCPs) - AWS Organizations User Guide</a></li>
+<li><a href="https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_define_guardrails.html" target="_blank" rel="noopener noreferrer">SEC03-BP05 Define permission guardrails for your organization - AWS Well-Architected Framework, Security Pillar</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Requests vs Limits in Kubernetes</h2>
+        
+            
+            <p>Here's a pair of settings almost everyone treats as basically the same number written twice: Kubernetes requests and limits. They're not the same thing, and mixing them up is one of the most common ways a cluster looks perfectly healthy right up until it isn't.</p>
+<p>In plain English: a request is what a container is guaranteed to get. When the scheduler decides which physical machine, or node, should run your container, it looks at the request and only places that container somewhere with at least that much CPU and memory actually available. A limit is different — it's the hard ceiling. The container can use more than its request if the node has room to spare, but it can never cross the limit.</p>
+<p>Here's where it gets interesting, and this is the senior-level distinction: CPU and memory fail completely differently when you hit that ceiling. CPU is compressible. Go over your CPU limit, and the kernel just throttles you — your container gets slower, nothing crashes, nothing gets killed. Memory is not compressible. Go over your memory limit, and the container gets killed outright, instantly, what Kubernetes calls an OOMKill, short for out-of-memory kill. Same concept, two completely different failure modes, and a junior engineer who treats them the same gets blindsided by one of them.</p>
+<p>The senior move is to think about the ratio between request and limit, not just the numbers themselves. Set requests too low across a bunch of containers, and you can pack far more onto a node than it can actually handle once real traffic hits — everything was &quot;scheduled fine,&quot; and then the whole node starts throttling or evicting things at the worst possible moment.</p>
+<p>Here's a plain-life way to picture it. A request is like a reserved table at a restaurant — the kitchen plans its capacity assuming that table is occupied, guaranteed, no matter what. A limit is like the fire marshal's maximum occupancy for the whole room. Go over on headcount and somebody's getting turned away at the door; that's your memory OOMKill. Go over on how fast the kitchen can cook for everyone seated, and dinner just comes out slower — that's CPU throttling. Nobody gets removed, the whole room just drags.</p>
+<p>So a good way to open this at work: &quot;What are the requests actually set to here, and how far are they from the limits? Because if that gap is huge, we're either wasting capacity or one bad traffic spike away from throttling or getting OOMKilled.&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>A Kubernetes request is a scheduling guarantee the node must have available before placing the container; a limit is the hard ceiling that container can never cross.</li>
+<li>CPU and memory fail differently at their ceiling: CPU is compressible and just gets throttled, while memory is not compressible and gets the container killed outright — an OOMKill.</li>
+<li>Setting requests too low relative to real usage lets a node get overpacked with containers that all look &quot;scheduled fine&quot; until a real traffic spike causes simultaneous throttling or OOMKills across the node.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;A pod keeps restarting under load, but you can't find an application error in the logs. What's your first move?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Here's a hard one to hear if you run Linux firewalls: a flaw that's been sitting in the kernel since 2006 just got confirmed, and it lets crafted IPv6 traffic walk straight past your firewall rules without tripping a single alert. And separately, a build-server flaw disclosed just a few days ago is already being probed by real attackers, in some cases needing only two HTTP requests to pull off. Two stories today: a two-decade-old kernel bug that finally surfaced, and a brand-new one that attackers didn't wait around to use.</p>
+<p>Start with the Linux kernel. Researchers tracking the flaw as CVE-2026-139281 traced it to the IPv6 reassembly code inside Netfilter, the kernel's connection-tracking and filtering engine — code that's been shipping since Linux version 2.6.15, back in January of 2006. Here's the mechanism in plain terms: when the kernel puts a fragmented IPv6 packet back together, it stores a byte offset in a field too small to hold the real value, so that offset silently wraps around. The result is that your firewall's connection tracker can log a packet as arriving on one port — say, port 53 for DNS — while the kernel actually delivers it to a completely different port. Red Hat rates this one 9.1 out of 10, and the only requirement for exploitation is that your firewall does IPv6 defragmentation at all, which is the normal, expected setup almost everywhere. The fix has already landed across every supported stable kernel branch. My take: this is exactly the bug that should scare a senior engineer more than a flashy zero-day — it's not new code that introduced a mistake, it's twenty years of trusted, reviewed code that nobody had reason to re-examine until someone finally did.</p>
+<p>Which brings us to JetBrains TeamCity, a platform a huge number of engineering teams use to automate their builds. JetBrains disclosed CVE-2026-136858 on December 2nd, rated 9.1, and it lets an unauthenticated attacker who can reach the server impersonate one of its own build agents — the worker machines that actually compile and run your code. According to the security research firm watchTowr, successful impersonation takes as few as two HTTP requests, because the agent identifiers the attacker has to guess usually start with the number one and aren't nearly random enough. JetBrains is telling every customer to update to the newest release across every supported branch. My read: a build agent isn't some side system — it's a machine with a standing invitation to write into your production pipeline, and a flaw that lets a stranger pretend to be one deserves the same urgency you'd give a stolen production credential.</p>
+<p>So here's the through-line: age doesn't tell you how dangerous a vulnerability is — one of today's bugs is twenty years old and the other is four days old, and they both land at the same severity for the same reason: both hand an attacker a position inside infrastructure you were trusting completely.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://thehackernews.com/2026/12/critical-21-year-old-linux-kernel-flaw.html" target="_blank" rel="noopener noreferrer">The Hacker News — Critical 21-Year-Old Linux Kernel Flaw Lets Attackers Bypass Firewalls with Crafted IPv6 Packets</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/critical-21-year-old-linux-flaw-lets-hackers-bypass-firewall-rules/" target="_blank" rel="noopener noreferrer">BleepingComputer — Critical 21-year-old Linux flaw lets hackers bypass IPv6 firewall rules</a></li>
+<li><a href="https://securityonline.info/cve-watchtower/cve-2026-139281/" target="_blank" rel="noopener noreferrer">SecurityOnline — CVE Watchtower: CVE-2026-139281</a> (primary)</li>
+<li><a href="https://thehackernews.com/2026/12/critical-jetbrains-teamcity-flaw-lets.html" target="_blank" rel="noopener noreferrer">The Hacker News — Critical JetBrains TeamCity Flaw Lets Attackers Hijack Build Agents Without Authentication</a></li>
+<li><a href="https://watchtowr.com/intelligence/jetbrains-teamcity-authentication-bypass-cve-2026-136858/" target="_blank" rel="noopener noreferrer">watchTowr — CVE-2026-136858: Exploited Auth Bypass in JetBrains TeamCity</a> (primary)</li>
+<li><a href="https://socradar.io/blog/teamcity-cve-2026-136858-build-agent-hijacking/" target="_blank" rel="noopener noreferrer">SOCRadar — TeamCity CVE-2026-136858: Build Agent Hijacking Flaw</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
