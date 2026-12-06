@@ -106,7 +106,7 @@ says("task 9: the volume group is missing on the fourth node", o, new RegExp("ok
 says("   the third node falls back to 800 MiB", o, new RegExp("fatal: \\[" + X.HOSTS[2] + "\\]: FAILED![^\\n]*insufficient free space[\\s\\S]*Could not create logical volume at that size[\\s\\S]*rescued=1"));
 check("   and the volumes are 1500, 1500 and 800 MiB", [1500, 1500, 800].every((n, i) => X.nodeOf(s.env, X.HOSTS[i]).lvs["yellowtail/data"] === n));
 s.task(Q("Q6")); s.task(Q("Q7")); o = s.task(Q("Q8"));
-says("task 8: each role runs only on its own group", o, new RegExp("TASK \\[balancer : Ensure HAProxy is installed\\.\\] \\*+\\nchanged: \\[" + N4 + "\\]\\n[\\s\\S]*TASK \\[phpinfo : Ensure PHP is installed\\] \\*+\\nchanged: \\[" + X.HOSTS[1] + "\\]\\nchanged: \\[" + X.HOSTS[2] + "\\]\\n"));
+says("task 8: each role runs only on its own group", o, new RegExp("TASK \\[balancer : Ensure HAProxy is installed\\.\\] \\*+\\n(?:skipping: \\[[^\\]]+\\]\\n)*changed: \\[" + N4 + "\\]\\n[\\s\\S]*TASK \\[phpinfo : Ensure PHP is installed\\] \\*+\\n(?:skipping: \\[[^\\]]+\\]\\n)*changed: \\[" + X.HOSTS[1] + "\\]\\nchanged: \\[" + X.HOSTS[2] + "\\]\\n"));
 says("   and the downloaded playbook as it comes does nothing useful yet", (s.cmd("wget http://10.1.10.121/roles.yml -O /tmp/roles.yml"), s.cmd("cat /tmp/roles.yml")), /IP-ADDRESS-OF-THE-FIRST-WEBSERVER:80/);
 s.task(Q("Q14")); o = s.task(Q("Q15"));
 check("task 15: developers on the development and testing nodes, the manager on the production nodes", (() => { const u = h => X.nodeOf(s.env, h).users; return u(N1).bob && u(N1).fred && !u(N1).sally && u(X.HOSTS[1]).bob && u(X.HOSTS[1]).sally && u(X.HOSTS[2]).sally && !u(X.HOSTS[2]).bob && !u(N4).bob && !u(N4).sally; })(), o);

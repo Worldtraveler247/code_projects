@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-8uBV+aECgetcQjhyZF3NngdJ3cJRXle7ZWSxU4eQd88='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-EK4LHnMCBJwnWIieXFr/xcbpAsh3qj8xShU/OhbxN1c='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -1129,7 +1129,7 @@ collections:
   checks: (function(){
     const pb = "roles.yml";
     const got = (c, rel, name) => c.text(P(rel)) === REMOTE_FILES[name].x;
-    const backs = c => plays(D(c, pb)).some(p => { const v = isObj(p.vars) ? p.vars.haproxy_backend_servers : null; return Array.isArray(v) && v.length === 2 && WEB.every(h => v.some(b => isObj(b) && String(b.address).trim() === HOST_IP[h] + ":80")); });
+    const backs = c => plays(D(c, pb)).some(p => { const v = isObj(p.vars) ? p.vars.haproxy_backend_servers : null; return Array.isArray(v) && v.length === 2 && WEB.every(h => v.some(b => isObj(b) && (String(b.address).trim() === HOST_IP[h] + ":80" || (String(b.address).trim() === HOST_IP[h] && String(b.port).trim() === "80")))); });
     return [
       { msg: "haproxy.cfg.j2 from the exam server is in the templates directory of the balancer role", fn: c => got(c, "roles/balancer/templates/haproxy.cfg.j2", "haproxy.cfg.j2") },
       { msg: "hello.php.j2 from the exam server is in the templates directory of the phpinfo role", fn: c => got(c, "roles/phpinfo/templates/hello.php.j2", "hello.php.j2") },
@@ -1142,25 +1142,34 @@ collections:
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "wget http://10.1.10.121/roles.yml" }, { sh: "wget http://10.1.10.121/haproxy.cfg.j2 -O roles/balancer/templates/haproxy.cfg.j2" }, { sh: "wget http://10.1.10.121/hello.php.j2 -P roles/phpinfo/templates" }, { sh: "wget http://10.1.10.121/main.yml -O roles/phpinfo/tasks/main.yml" }, { vim: "roles.yml", text: `---
-- name: Deploy the load balancer and the PHP information page
+- name: Including Roles
   hosts: all
   become: true
   vars:
     haproxy_backend_servers:
-      - name: web1
-        address: 172.25.250.11:80
-      - name: web2
-        address: 172.25.250.12:80
-  tasks:
-    - name: Apply the balancer role to the load balancers
-      ansible.builtin.include_role:
-        name: balancer
-      when: inventory_hostname in groups['balancers']
-
-    - name: Apply the phpinfo role to the web servers
-      ansible.builtin.include_role:
-        name: phpinfo
-      when: inventory_hostname in groups['webservers']
+      - name: serverb.lab.example.com
+        address: 172.25.250.11
+        port: 80
+      - name: serverc.lab.example.com
+        address: 172.25.250.12
+        port: 80
+    php_packages:
+      - php
+      - php-cli
+      - php-common
+  roles:
+    - role: balancer
+      when: "'balancers' in group_names"
+    - role: phpinfo
+      when: "'webservers' in group_names"
+  post_tasks:
+    - name: permit http on firewalld
+      ansible.posix.firewalld:
+        service: http
+        immediate: true
+        permanent: true
+        state: enabled
+      when: "'balancers' in group_names"
 ` }, RUN("roles.yml")] },
 
 { id: "Q9", title: "Create and Use a Partition with LVM and Error Handling",
