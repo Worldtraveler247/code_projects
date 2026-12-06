@@ -2347,7 +2347,7 @@ const QUESTIONS = [
     { fn:t => (t.match(/state\s*:\s*present/g) || []).length >= 3, msg:"state: present on the group task and both user tasks" },
     { fn:t => (t.match(/loop\s*:\s*"\{\{\s*users\s*\}\}"/g) || []).length >= 2, msg:"Both user tasks loop: \"{{ users }}\" — every user, filtered by the when, not by selectattr" },
     { fn:t => /(item\.job\s*==\s*['"]developer['"]\s+and\s+inventory_hostname\s+in\s+groups\[['"]dev['"]\]\s*\)?\s*or\s+\(?\s*item\.job\s*==\s*['"]developer['"]\s+and\s+inventory_hostname\s+in\s+groups\[['"]test['"]\])/.test(t) || /item\.job\s*==\s*['"]developer['"]\s+and\s+\(\s*inventory_hostname\s+in\s+groups\[['"]dev['"]\]\s+or\s+inventory_hostname\s+in\s+groups\[['"]test['"]\]\s*\)/.test(t) || /item\.job\s*==\s*['"]developer['"]\s+and\s+\(\s*['"]dev['"]\s+in\s+group_names\s+or\s+['"]test['"]\s+in\s+group_names\s*\)/.test(t) || /(item\.job\s*==\s*['"]developer['"]\s+and\s+['"]dev['"]\s+in\s+group_names\s*\)?\s*or\s+\(?\s*item\.job\s*==\s*['"]developer['"]\s+and\s+['"]test['"]\s+in\s+group_names)/.test(t), msg:"Developer when: (developer and dev) or (developer and test), checked per item" },
-    { fn:t => /item\.job\s*==\s*['"]manager['"]\s+and\s+inventory_hostname\s+in\s+groups\[['"]prod['"]\]/.test(t) || /item\.job\s*==\s*['"]manager['"]\s+and\s+['"]prod['"]\s+in\s+group_names/.test(t), msg:"Manager when: manager and inventory_hostname in groups['prod']" },
+    { fn:t => /\(?\s*item\.job\s*==\s*['"]manager['"]\s+and\s+inventory_hostname\s+in\s+groups\[['"]prod['"]\]\s*\)?/.test(t) || /item\.job\s*==\s*['"]manager['"]\s+and\s+['"]prod['"]\s+in\s+group_names/.test(t), msg:"Manager when: manager and inventory_hostname in groups['prod']" },
     { fn:t => { const chunks = t.split(/\n(?=\s*- (?:name:|[A-Za-z][\w.]*:))/); return chunks.some(ch => /pw_developer/.test(ch) && /groups\s*:\s*devops\b/.test(ch) && /['"]developer['"]/.test(ch)) && chunks.some(ch => /pw_manager/.test(ch) && /groups\s*:\s*opsmgr\b/.test(ch) && /['"]manager['"]/.test(ch)); }, msg:"Pairing: developer task carries devops + pw_developer; manager task carries opsmgr + pw_manager" }
   ]],
   senior:`<p class='seniorhead'>Q15.1 — the users playbook</p>
@@ -3042,7 +3042,7 @@ pw_manager: Imamgr
         password: "{{ pw_manager | password_hash('sha512') }}"
         state: present
       loop: "{{ users }}"
-      when: item.job == 'manager' and inventory_hostname in groups['prod']
+      when: (item.job == 'manager' and inventory_hostname in groups['prod'])
 ` }] },
 "Q15.2": { hint:`ansible-playbook users.yml with --vault-password-file secret.txt — without the flag, the vault cannot be decrypted and the run stops before task 1. Navigator works too: ansible-navigator run users.yml --vault-password-file secret.txt (the vault flag passes through).`,
   answer:[{ path:"shell", text:"ansible-playbook users.yml --vault-password-file secret.txt" }] },
