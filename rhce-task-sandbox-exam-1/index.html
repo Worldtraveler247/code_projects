@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-Aiwj140ar+SnhYxrsc9Sh8UyTioyTuEIGsek8UyyWIM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-8uBV+aECgetcQjhyZF3NngdJ3cJRXle7ZWSxU4eQd88='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -1464,7 +1464,7 @@ pw_manager: Imamgr
         password: "{{ pw_manager | password_hash('sha512') }}"
         state: present
       loop: "{{ users }}"
-      when: item.job == 'manager' and inventory_hostname in groups['prod']
+      when: (item.job == 'manager' and inventory_hostname in groups['prod'])
 ` }, { sh: "ansible-playbook users.yml --vault-password-file secret.txt" }] },
 
 { id: "Q16", title: "Rekey an Ansible Vault",
