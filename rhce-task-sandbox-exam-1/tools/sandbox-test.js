@@ -107,7 +107,7 @@ says("   the third node falls back to 800 MiB", o, new RegExp("fatal: \\[" + X.H
 check("   and the volumes are 1500, 1500 and 800 MiB", [1500, 1500, 800].every((n, i) => X.nodeOf(s.env, X.HOSTS[i]).lvs["yellowtail/data"] === n));
 s.task(Q("Q6")); s.task(Q("Q7")); o = s.task(Q("Q8"));
 says("task 8: each role runs only on its own group", o, new RegExp("TASK \\[balancer : Ensure HAProxy is installed\\.\\] \\*+\\n(?:skipping: \\[[^\\]]+\\]\\n)*changed: \\[" + N4 + "\\]\\n[\\s\\S]*TASK \\[phpinfo : Ensure PHP is installed\\] \\*+\\n(?:skipping: \\[[^\\]]+\\]\\n)*changed: \\[" + X.HOSTS[1] + "\\]\\nchanged: \\[" + X.HOSTS[2] + "\\]\\n"));
-says("   and the downloaded playbook as it comes does nothing useful yet", (s.cmd("wget http://10.1.10.121/roles.yml -O /tmp/roles.yml"), s.cmd("cat /tmp/roles.yml")), /IP-ADDRESS-OF-THE-FIRST-WEBSERVER:80/);
+says("   and the downloaded playbook as it comes does nothing useful yet", (s.cmd("wget http://10.1.10.121/roles.yml -O /tmp/roles.yml"), s.cmd("cat /tmp/roles.yml")), /haproxy_backend_servers:\n      - name: serverb\.lab\.example\.com\n        port: 80\n      - name: serverc\.lab\.example\.com\n        port: 80\s*$/);
 s.task(Q("Q14")); o = s.task(Q("Q15"));
 check("task 15: developers on the development and testing nodes, the manager on the production nodes", (() => { const u = h => X.nodeOf(s.env, h).users; return u(N1).bob && u(N1).fred && !u(N1).sally && u(X.HOSTS[1]).bob && u(X.HOSTS[1]).sally && u(X.HOSTS[2]).sally && !u(X.HOSTS[2]).bob && !u(N4).bob && !u(N4).sally; })(), o);
 says("task 16: the old password no longer opens the vault", (s.task(Q("Q16")), s.cmd("ansible-vault view sal.yml", ["insecure4sure"])), /Decryption failed/);

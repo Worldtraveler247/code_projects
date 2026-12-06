@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-EK4LHnMCBJwnWIieXFr/xcbpAsh3qj8xShU/OhbxN1c='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-n62Aa9ykKsJrZZgbfieV9W5Tr3wPqhcAp4fTWbyOW8k='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -515,19 +515,15 @@ backend {{ haproxy_backend_name }}
 {% endfor %}
 `;
 const ROLES_YML = `---
-- name: Deploy the load balancer and the PHP information page
+- name: Including Roles
   hosts: all
   become: true
   vars:
     haproxy_backend_servers:
-      - name: web1
-        address: IP-ADDRESS-OF-THE-FIRST-WEBSERVER:80
-      - name: web2
-        address: IP-ADDRESS-OF-THE-SECOND-WEBSERVER:80
-  tasks:
-    - name: Report the role of each host
-      ansible.builtin.debug:
-        msg: Complete this playbook
+      - name: serverb.lab.example.com
+        port: 80
+      - name: serverc.lab.example.com
+        port: 80
 `;
 const PHP_TASKS = `---
 - name: Ensure PHP is installed
