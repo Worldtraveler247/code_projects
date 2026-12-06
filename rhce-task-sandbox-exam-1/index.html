@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-4d/PJXzDVx2se1LJa7Wipg8qxAXu7mEY3nwFHjKDHfs='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-cr/KtuRfVoQpv6UiDlp9xNjAW4fnKnKlUvr34eYXYRo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -549,7 +549,7 @@ const REMOTE_FILES = {
   "main.yml": { x: PHP_TASKS },
   "sal.yml": { x: "---\nsalaries:\n  developer: 4000\n  manager: 6000\n", v: "insecure4sure" },
   "hosts.j2": { x: "127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4\n::1         localhost localhost.localdomain localhost6 localhost6.localdomain6\n" },
-  "user_list.yml": { x: "---\nusers:\n  - name: bob\n    job: developer\n  - name: sally\n    job: manager\n  - name: fred\n    job: developer\n" },
+  "user_list.yml": { x: "---\nusers:\n  - name: bob\n    username: bob\n    uid: 1201\n    job: developer\n  - name: sally\n    username: sally\n    uid: 2201\n    job: manager\n  - name: fred\n    username: fred\n    uid: 1202\n    job: developer\n" },
   "hwreport.empty": { x: "HOST=inventoryhostname\nMEMORY=memory_in_MB\nBIOS=BIOS_version\nDISK_SIZE_VDA=disk_vda_size\nDISK_SIZE_VDB=disk_vdb_size\n" }
 };
 const COLL_TARS = {}, ROLE_TARS = {};
@@ -891,7 +891,7 @@ function lvTask(tasks, n){ return tasks.filter(x => { const a = mod(x.t, ["lvol"
 function userChecks(role, group, pwvar, hosts, label){
   const find = c => allTasks(D(c, "users.yml")).filter(x => { const a = mod(x.t, ["user"]); return a && new RegExp("item(\\.job|\\[['\"]job['\"]\\])\\s*==\\s*['\"]" + role + "['\"]").test(whenText(x)); });
   return [
-    { msg: "Users with a job description of " + role + " are created from the list, on " + label + " only, as members of the supplementary group " + group, fn: c => find(c).some(x => { const a = mod(x.t, ["user"]); return /item(\.name|\[['"]name['"]\])/.test(String(a.name)) && /\busers\b/.test(String(x.t.loop !== undefined ? x.t.loop : x.t.with_items)) && sameSet(x.hosts, hosts) && resolveList(a.groups, x.t, {}).indexOf(group) >= 0; }) },
+    { msg: "Users with a job description of " + role + " are created from the list, on " + label + " only, as members of the supplementary group " + group, fn: c => find(c).some(x => { const a = mod(x.t, ["user"]); return /item(\.(user)?name|\[['"](user)?name['"]\])/.test(String(a.name)) && /\busers\b/.test(String(x.t.loop !== undefined ? x.t.loop : x.t.with_items)) && sameSet(x.hosts, hosts) && resolveList(a.groups, x.t, {}).indexOf(group) >= 0; }) },
     { msg: "Those accounts get the password from " + pwvar + ", hashed as SHA512", fn: c => find(c).some(x => new RegExp(pwvar + "\\s*\\|\\s*password_hash\\(\\s*['\"]sha512['\"]").test(String(mod(x.t, ["user"]).password))) }
   ];
 }
@@ -1420,46 +1420,42 @@ pw_manager: Imamgr
     ]);
   })(),
   steps: [{ sh: "wget http://10.1.10.121/user_list.yml" }, { sh: "cat user_list.yml" }, { vim: "users.yml", text: `---
-- name: Create user accounts
+- name: Manage Users and Groups
   hosts: all
   become: true
   vars_files:
     - user_list.yml
     - locker.yml
   tasks:
-    - name: Ensure the devops group exists
+    - name: Ensure devops group exist
       ansible.builtin.group:
-        name: devops
+        name: "{{ item }}"
         state: present
-      when: inventory_hostname in groups['dev'] or inventory_hostname in groups['test']
-
-    - name: Ensure the opsmgr group exists
-      ansible.builtin.group:
-        name: opsmgr
-        state: present
-      when: inventory_hostname in groups['prod']
-
-    - name: Create the developer accounts
+      loop:
+        - devops
+        - opsmgr
+    - name: create users whose job is a developer on dev and test host group
       ansible.builtin.user:
-        name: "{{ item.name }}"
+        name: "{{ item.username }}"
+        uid: "{{ item.uid }}"
         groups: devops
         append: true
+        shell: /bin/bash
         password: "{{ pw_developer | password_hash('sha512') }}"
+        state: present
       loop: "{{ users }}"
-      when:
-        - item.job == 'developer'
-        - inventory_hostname in groups['dev'] or inventory_hostname in groups['test']
-
-    - name: Create the manager accounts
+      when: (item.job == 'developer' and inventory_hostname in groups['dev']) or (item.job == 'developer' and inventory_hostname in groups['test'])
+    - name: create users whose job is manager on prod host group
       ansible.builtin.user:
-        name: "{{ item.name }}"
+        name: "{{ item.username }}"
+        uid: "{{ item.uid }}"
         groups: opsmgr
         append: true
+        shell: /bin/bash
         password: "{{ pw_manager | password_hash('sha512') }}"
+        state: present
       loop: "{{ users }}"
-      when:
-        - item.job == 'manager'
-        - inventory_hostname in groups['prod']
+      when: item.job == 'manager' and inventory_hostname in groups['prod']
 ` }, { sh: "ansible-playbook users.yml --vault-password-file secret.txt" }] },
 
 { id: "Q16", title: "Rekey an Ansible Vault",
