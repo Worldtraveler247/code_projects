@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Monday, December 7, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 7, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Monday, December 7, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Marriott/Starwood Guest Database Breach</h2>
+        
+            
+            <p>Here's a breach that didn't make headlines because of a clever new exploit — it made headlines because nobody noticed it for four years. In July 2014, attackers broke into Starwood Hotels' network. Marriott didn't find out until September 2018, two years after it had already bought Starwood. By the time anyone caught it, the attacker had been sitting inside guest reservation systems for longer than some employees had worked there.</p>
+<p>Three things worth your time today: how they got in, how the damage stayed undetected so long, and what two different governments ended up fining Marriott for.</p>
+<p>Here's how it actually happened. According to the Federal Trade Commission's complaint, the attacker exploited a vulnerability in an application running on a Starwood server — reporting points to &quot;Accolade,&quot; a tool employees used to manage website content — to install what's called a web shell, a small script that hands an attacker a remote command line on the server. From there, the attacker moved laterally by compromising administrative credentials and harvesting usernames and passwords straight out of system memory. With admin-level access across the Starwood estate, the attacker eventually planted memory-scraping malware aimed at payment card data and quietly exfiltrated encrypted packages of guest records, including passport numbers, for roughly four years.</p>
+<p>Why this matters if you run infrastructure: the root cause wasn't one clever zero-day. It was a legacy system, inherited through a corporate acquisition, that never got the security scrutiny its new owner's other systems got — plus administrative credentials that, once an attacker had a single foothold, were trivial to harvest and reuse to go anywhere else on the network.</p>
+<p>What finally surfaced it was almost anticlimactic. An internal security tool flagged a suspicious attempt to access the reservation database in September 2018. Marriott and Starwood's processing partner, Accenture, then spent about two and a half months confirming what had actually been taken before Marriott disclosed the breach publicly on November 30, 2018.</p>
+<p>The regulators that followed tell you where the real fault lines were. The UK's Information Commissioner's Office fined Marriott eighteen-point-four million pounds under GDPR for failing to keep that data secure. And in October 2024, the Federal Trade Commission and a coalition of 49 states reached a 52-million-dollar settlement, requiring Marriott to run a real data-security program for the next 20 years — a sign of how long regulators think a failure like this actually takes to fix.</p>
+<p>Here's what held, because it's the detail worth repeating in an interview. Most of the payment card and passport data was encrypted, which meant investigators could narrow the group needing urgent notification down to roughly 5.25 million passport numbers stored unencrypted — out of several hundred million affected records. Encryption at rest didn't stop the breach, but it did shrink the blast radius of what actually had to be treated as fully exposed.</p>
+<p>So what should a senior engineer take from this? Every acquired system gets the same risk assessment and credential hygiene as anything built in-house, starting on day one of the merger, not years later. And administrative credentials get treated as the crown jewels they are — rotated, scoped tightly, and never left sitting in memory or a config file for a lateral-movement tool to scoop up.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jul 2014</td>
+<td>Attacker exploits a vulnerability in Starwood's &quot;Accolade&quot; web application to install a web shell, gaining an initial foothold on the network</td>
+</tr>
+<tr>
+<td>2014–2018</td>
+<td>Attacker maintains undetected access, compromises administrative credentials, harvests credentials from system memory, and installs memory-scraping malware targeting payment card data; guest data is periodically exfiltrated in encrypted packages</td>
+</tr>
+<tr>
+<td>Sep 8, 2018</td>
+<td>Marriott's internal security tool flags an attempted access to the Starwood guest reservation database; investigation begins with Accenture, which managed the database</td>
+</tr>
+<tr>
+<td>Nov 19, 2018</td>
+<td>Investigators decrypt exfiltrated files and confirm they contain Starwood guest reservation data and a separate table of passport information</td>
+</tr>
+<tr>
+<td>Nov 30, 2018</td>
+<td>Marriott publicly discloses the breach via press release and SEC Form 8-K; begins notifying affected guests</td>
+</tr>
+<tr>
+<td>Dec 18, 2018</td>
+<td>Marriott stops using the Starwood Guest Reservation Database for business operations</td>
+</tr>
+<tr>
+<td>Jul 2019</td>
+<td>UK Information Commissioner's Office (ICO) issues a Notice of Intent to fine Marriott roughly £99.2 million under GDPR</td>
+</tr>
+<tr>
+<td>Oct 30, 2020</td>
+<td>ICO issues its final Monetary Penalty Notice: £18.4 million for breaches of GDPR Articles 5(1)(f) and 32</td>
+</tr>
+<tr>
+<td>Oct 9, 2024</td>
+<td>FTC and a coalition of 49 states and D.C. announce a complaint and proposed consent order covering this breach and two others; FTC complaint narrows the fully-unencrypted exposure to roughly 5.25 million passport numbers among 339 million Starwood guest records worldwide</td>
+</tr>
+<tr>
+<td>Dec 20, 2024</td>
+<td>FTC finalizes its order: a $52 million payment to the states, a 20-year mandated information-security program, and consumer deletion/restoration rights</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: Marriott's original 2018 disclosure estimated the database held records on &quot;up to approximately 500 million&quot; guests; the FTC's 2024 complaint narrowed the confirmed Starwood exposure to about 339 million guest records worldwide. This script uses the FTC's later, more specific figure and flags the discrepancy rather than resolving it.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Starwood's systems and applications were not subjected to the same security risk assessment as Marriott's own environment at the time of acquisition, despite a multi-year unpatched exposure</td>
+<td>RA-3 — Risk Assessment</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A vulnerability in an internet-facing legacy application (Accolade) gave the attacker an initial foothold with no compensating boundary control to contain it</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Administrative credentials were harvestable from system memory and reusable for lateral movement across the Starwood estate, with no evidence of credential scoping or rotation</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Passport and payment data protection was inconsistent — a subset of records were stored unencrypted, and for other records investigators could not rule out that the decryption components were also taken</td>
+<td>SC-28 — Protection of Information at Rest</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The intrusion and ongoing exfiltration went undetected for approximately four years, with no monitoring capability catching the activity until a single access attempt tripped an alert in September 2018</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Encryption at rest on most of the Starwood guest and payment data meant the breach response didn't have to treat every one of the hundreds of millions of affected records the same way. The FTC's complaint was able to isolate roughly 5.25 million passport numbers as unencrypted and therefore fully exposed, while the remainder stayed behind at least one layer of protection. That distinction is worth naming out loud in an interview: encryption at rest doesn't prevent a breach, but it changes the shape of the response, because it lets you separate &quot;data an attacker took&quot; from &quot;data an attacker can actually read,&quot; and that separation drives everything from notification scope to regulatory exposure.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.sec.gov/Archives/edgar/data/0001048286/000162828018014745/a2018ex99.htm" target="_blank" rel="noopener noreferrer">Marriott International Form 8-K — Exhibit 99.1, Nov 30, 2018 — SEC EDGAR</a> (primary)</li>
+<li><a href="https://www.ftc.gov/system/files/ftc_gov/pdf/1923022marriottcomplaint.pdf" target="_blank" rel="noopener noreferrer">FTC Complaint, Marriott International, Inc. and Starwood Hotels &amp; Resorts Worldwide, LLC, File No. 192 3022</a> (primary)</li>
+<li><a href="https://www.ftc.gov/news-events/news/press-releases/2024/12/ftc-finalizes-order-marriott-starwood-requiring-them-implement-robust-data-security-program-address" target="_blank" rel="noopener noreferrer">FTC Finalizes Order with Marriott and Starwood Requiring Them to Implement Robust Data Security Program, Dec. 2024</a> (primary)</li>
+<li><a href="https://techcrunch.com/2020/10/30/uk-watchdog-reduces-marriott-data-breach-fine-to-23-8m-down-from-123m/" target="_blank" rel="noopener noreferrer">UK watchdog reduces Marriott data breach fine to $23.8M, down from $123M — TechCrunch</a></li>
+<li><a href="https://www.stephensonharwood.com/insights/an-analysis-of-the-monetary-penalty-notice-issued-by-the-information-commissioner-s-office-to-marriott-international-inc-dated-30-october-2020/" target="_blank" rel="noopener noreferrer">An analysis of the Monetary Penalty Notice issued by the ICO to Marriott International, Inc. — Stephenson Harwood</a></li>
+<li><a href="https://fortune.com/2024/10/10/marriott-52m-improve-security-probes-data-breaches-300-million-customers/" target="_blank" rel="noopener noreferrer">Marriott $52M settlement with FTC and states over data breaches affecting 300 million customers — Fortune</a></li>
+<li><a href="https://www.csoonline.com/article/567795/marriott-data-breach-faq-how-did-it-happen-and-what-was-the-impact.html" target="_blank" rel="noopener noreferrer">Marriott data breach FAQ: How did it happen, and what was the impact? — CSO Online</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — operational and change-management failure, with a major cloud-provider region-wide outage as a candidate, pending confirmation it isn't already covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Prioritize Patches by Real-World Exploitation, Not CVSS Score Alone</h2>
+        
+            <h3>The Advice</h3>
+            <p>Patch against CISA's Known Exploited Vulnerabilities (KEV) catalog first, and treat every internet-facing flaw on that list as a days-not-weeks problem, instead of letting a generic CVSS severity score decide your patch order.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A CVSS score measures how bad a flaw could theoretically be. It says nothing about whether anyone is actually using it against real systems right now. CISA's KEV catalog exists to close that gap: it only lists vulnerabilities CISA has confirmed are being exploited in the wild, each with a required action and a due date. An organization that patches strictly by CVSS &quot;critical&quot; rating can easily leave an actively exploited &quot;high&quot; severity flaw open for a full patch cycle, because nothing in a CVSS number tells you attackers are already using it. That's exactly the failure pattern behind a wide range of real-world breaches: a vulnerability sits patched-available but unpatched for weeks while a lower-urgency CVSS queue gets worked first, and in the meantime it's being mass-exploited against internet-facing systems everywhere. CISA tightened this further in 2026: its Binding Operational Directive 26-04 replaced the older flat remediation rule with a risk-tiered model, and the most severe tier — an actively exploited, internet-facing flaw that can hand an attacker real control — now carries a three-day remediation deadline, not weeks.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Ingest the KEV catalog automatically.</strong> Pull CISA's KEV feed (CSV or JSON) into your vulnerability scanner or patch management tool so every new entry is cross-matched against your asset inventory the same day it's published.</li>
+<li><strong>Tag exposure, not just severity.</strong> For each KEV match, flag whether the affected asset is internet-facing. Internet-facing KEV hits jump to the front of the queue regardless of what the CVSS score says.</li>
+<li><strong>Set a hard SLA clock, not a best-effort goal.</strong> Give internet-facing KEV vulnerabilities a measured-in-days deadline and track time-to-remediate as a metric leadership actually sees, the same way CISA holds federal civilian agencies to defined timeframes.</li>
+<li><strong>Verify the patch actually landed, not just that a ticket closed.</strong> Re-scan the asset after the maintenance window and confirm the specific CVE no longer reports as vulnerable — a closed ticket with no re-scan is not proof of remediation.</li>
+<li><strong>Review the exception list weekly.</strong> Anything still open past its SLA needs a documented compensating control (network isolation, WAF rule, disabled feature) signed off by someone with the authority to accept that risk — not a silent miss.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We can't drop everything for every KEV entry — we have a change freeze and a testing process.&quot; The senior-engineer rebuttal: the KEV catalog is deliberately small and curated precisely so you don't have to drop everything — it's not every CVE, it's the subset CISA has confirmed is already being used in attacks. A tested emergency-change path for that short list is cheaper than the incident you're accepting by waiting for the next normal patch window.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities" target="_blank" rel="noopener noreferrer">Known Exploited Vulnerabilities Catalog - CISA</a></li>
+<li><a href="https://fedramp.gov/notices/0014" target="_blank" rel="noopener noreferrer">FedRAMP Notice: Mandatory Adoption of Vulnerability Detection and Response Requirements Aligned to CISA BOD 26-04</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Multi-AZ Is Not Disaster Recovery</h2>
+        
+            
+            <p>Multi-AZ sounds like disaster recovery. It isn't, and that gap trips people up constantly.</p>
+<p>Multi-AZ means your database or application runs across more than one availability zone — in AWS terms, physically separate data centers within the same region, each with its own power and networking, close enough for fast connections but far enough apart that one site losing power doesn't take down the other. That's what multi-AZ buys you: if one data center has a bad day, traffic shifts to the other one, usually automatically, usually in under a minute.</p>
+<p>Here's why that matters in production: multi-AZ protects you against a facility failure. It does nothing for you if the failure is in the data itself. If someone runs a bad migration, drops a table, or a ransomware event encrypts your files, multi-AZ faithfully replicates that mistake to every zone almost instantly. You now have your disaster, perfectly backed up, everywhere.</p>
+<p>The senior take — the thing a junior engineer misses — is that multi-AZ answers &quot;what if a data center goes down,&quot; while disaster recovery answers &quot;what if the data itself is wrong, deleted, or compromised.&quot; Those need completely different defenses. Multi-AZ needs replication. Real disaster recovery needs point-in-time backups, snapshots you can roll back to, and ideally a copy that lives somewhere an attacker or a bad deploy can't reach in the same blast radius.</p>
+<p>Think of it like a family with two houses in the same city. If one house loses power, you move to the other — that's multi-AZ. But if everyone in the family catches the same stomach bug at a group dinner, having two houses doesn't help at all. You needed someone who wasn't at that dinner — a separate, isolated copy — to come fix things. That separate, isolated copy is what backups and real DR plans are for.</p>
+<p>So the next time someone says &quot;we're multi-AZ, we're covered,&quot; a good question to ask is simple: covered for what? A zone outage, sure. A bad deploy or a ransomware event? That's a different conversation entirely.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Multi-AZ protects against a facility or hardware failure; it does nothing to protect against bad data, because it replicates mistakes just as faithfully as it replicates good data.</li>
+<li>Real disaster recovery requires a separate, point-in-time recoverable copy — a snapshot or backup — not just a live, continuously synced replica.</li>
+<li>The right question when someone says &quot;we're multi-AZ&quot; is &quot;covered for what kind of failure,&quot; because a zone outage and a ransomware event need completely different defenses.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;Your team says the production database is multi-AZ, so you're covered for disaster recovery. Do you agree?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Your cloud provider's API gateway is supposed to be the thing standing between attackers and your secrets. This week, in two completely unrelated platforms, it became the thing handing those secrets over instead. Two stories today: a Microsoft Azure flaw that let attackers reach into other customers' credentials, and a backup plugin flaw that's already being used against real servers.</p>
+<p>Start with Azure API Management, the service a huge number of companies use as the front door for their APIs. On December 3rd, Microsoft disclosed CVE-2026-139934, an incorrect-authorization flaw in the Classic tier of the service, and rated it 9.8 out of 10. According to Microsoft's own advisory and reporting from BleepingComputer, an attacker could send specially crafted requests to a vulnerable instance and carry out administrative actions on it — including reaching into secrets management, the part of the system that holds API keys and other credentials. Researchers say exploitation was already happening before the public advisory landed, with activity tied to attacks on energy-sector organizations. Microsoft's fix closes the hole going forward, but here's the part that should worry you more: patching the flaw does not automatically invalidate any credential an attacker may have already pulled. My take: if you ran API Management Classic, the advisory isn't the finish line — rotating every secret and key that service could see is.</p>
+<p>Which brings us to a very different kind of target: the Acronis Backup plugin for cPanel and WHM, software a lot of hosting providers use to protect customer websites. Acronis disclosed CVE-2026-87887 on December 3rd as well, an information-disclosure flaw rated 7.5, and the company says it's already seen exploitation in limited, targeted attacks. The Canadian Centre for Cyber Security and CISA both moved fast — CISA added it to its Known Exploited Vulnerabilities catalog that same day, with federal agencies given until December 17th to patch. My read: a 7.5 doesn't sound dramatic next to a 9.8, but this is the pattern worth remembering — attackers don't wait for a vulnerability to feel urgent to you, they just need it to be useful to them, and this one clearly was.</p>
+<p>So here's the through-line: both of today's flaws got fixed fast, and in both cases the fix is only half the job — a patched hole doesn't undo whatever walked out through it before you closed it.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.sophos.com/en-us/vulnerability-advisories/tpc_01m919khyb15rw9ggf9f8hfdx2" target="_blank" rel="noopener noreferrer">Sophos — Azure API Management Incorrect Authorization Vulnerability (CVE-2026-139934)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/microsoft-azure-flaw-exploited-to-steal-customers-api-credentials/" target="_blank" rel="noopener noreferrer">BleepingComputer — Microsoft Azure flaw exploited to steal customers' API credentials</a></li>
+<li><a href="https://www.csoonline.com/article/4252513/attackers-exploited-an-azure-api-management-flaw-to-steal-secrets-microsoft-warns.html" target="_blank" rel="noopener noreferrer">CSOonline — Attackers exploited an Azure API Management flaw to steal secrets, Microsoft warns</a></li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/acronis-security-advisory-av26-1230" target="_blank" rel="noopener noreferrer">Canadian Centre for Cyber Security — Acronis security advisory (AV26-1230)</a> (primary)</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — Known Exploited Vulnerabilities Catalog</a> (primary)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/acronis-warns-of-actively-exploited-flaw-in-its-cpanel-backup-plugin/" target="_blank" rel="noopener noreferrer">BleepingComputer — Acronis warns of actively exploited flaw in its cPanel backup plugin</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
