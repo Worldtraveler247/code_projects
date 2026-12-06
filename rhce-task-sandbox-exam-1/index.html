@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-cr/KtuRfVoQpv6UiDlp9xNjAW4fnKnKlUvr34eYXYRo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-Aiwj140ar+SnhYxrsc9Sh8UyTioyTuEIGsek8UyyWIM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -550,7 +550,7 @@ const REMOTE_FILES = {
   "sal.yml": { x: "---\nsalaries:\n  developer: 4000\n  manager: 6000\n", v: "insecure4sure" },
   "hosts.j2": { x: "127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4\n::1         localhost localhost.localdomain localhost6 localhost6.localdomain6\n" },
   "user_list.yml": { x: "---\nusers:\n  - name: bob\n    username: bob\n    uid: 1201\n    job: developer\n  - name: sally\n    username: sally\n    uid: 2201\n    job: manager\n  - name: fred\n    username: fred\n    uid: 1202\n    job: developer\n" },
-  "hwreport.empty": { x: "HOST=inventoryhostname\nMEMORY=memory_in_MB\nBIOS=BIOS_version\nDISK_SIZE_VDA=disk_vda_size\nDISK_SIZE_VDB=disk_vdb_size\n" }
+  "hwreport.empty": { x: "Inventory host name\nTotal memory in MB\nBIOS version\nSize of disk device vda\nSize of disk device vdb\n" }
 };
 const COLL_TARS = {}, ROLE_TARS = {};
 const GALAXY_COLLS = { "community.general": { ns: "community", name: "general", ver: "9.5.0" }, "ansible.posix": { ns: "ansible", name: "posix", ver: "1.6.2" }, "ansible.netcommon": { ns: "ansible", name: "netcommon", ver: "7.1.0" } };
@@ -1358,31 +1358,40 @@ collections:
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "curl http://10.1.10.121/hwreport.empty" }, { vim: "hwreport.yml", text: `---
-- name: Generate a hardware report
+- name: Generate a Hardware Report
   hosts: all
   become: true
   tasks:
-    - name: Download the empty report
+    - name: Download hwreport.empty
       ansible.builtin.get_url:
         url: http://10.1.10.121/hwreport.empty
         dest: /root/hwreport.txt
-
-    - name: Fill in each value
+        force: true
+    - name: Update inventory hostname
       ansible.builtin.lineinfile:
         path: /root/hwreport.txt
-        regexp: "^{{ item.key }}="
-        line: "{{ item.key }}={{ item.value }}"
-      loop:
-        - key: HOST
-          value: "{{ inventory_hostname }}"
-        - key: MEMORY
-          value: "{{ ansible_facts['memtotal_mb'] }}"
-        - key: BIOS
-          value: "{{ ansible_facts['bios_version'] }}"
-        - key: DISK_SIZE_VDA
-          value: "{{ ansible_facts['devices']['vda']['size'] if 'vda' in ansible_facts['devices'] else 'NONE' }}"
-        - key: DISK_SIZE_VDB
-          value: "{{ ansible_facts['devices']['vdb']['size'] if 'vdb' in ansible_facts['devices'] else 'NONE' }}"
+        regexp: '^Inventory host name'
+        line: "Inventory host name={{ inventory_hostname }}"
+    - name: Update total memory
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Total memory in MB'
+        line: "Total memory in MB={{ ansible_memtotal_mb }}"
+    - name: Update BIOS version
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^BIOS version'
+        line: "BIOS version={{ ansible_bios_version }}"
+    - name: Update vda size
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Size of disk device vda'
+        line: "Size of disk device vda={{ ansible_devices['vda']['size'] | default('NONE') }}"
+    - name: Update vdb size
+      ansible.builtin.lineinfile:
+        path: /root/hwreport.txt
+        regexp: '^Size of disk device vdb'
+        line: "Size of disk device vdb={{ ansible_devices['vdb']['size'] | default('NONE') }}"
 ` }, RUN("hwreport.yml")] },
 
 { id: "Q14", title: "Create a Password Vault File",
