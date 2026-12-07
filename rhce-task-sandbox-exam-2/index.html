@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 2 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 2, in a simulated control-node terminal with ad hoc commands, SSH keys and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-mY6TKYHh+6JhAhC6f48+5g/Hw+KqCdgd4gc0xnU/ROo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-LeqwtBKIQQZtF5vhnrCxxkPK9sQeFFq7lEe0E6CGw4k='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -1530,19 +1530,24 @@ pid-file=/var/run/mysqld/mysqld.pid
     ckRoot("packages.yml"), ckRun("packages.yml")
   ],
   steps: [{ vim: "packages.yml", text: `---
-- name: Install packages by host group
+- name: Software Packages
   hosts: all
   become: true
   tasks:
-    - name: Install tcpdump on the proxy hosts
-      ansible.builtin.dnf:
-        name: tcpdump
+
+    - name: Install tcpdump and mailx packages on hosts in the proxy host groups
+      ansible.builtin.package:
+        name:
+          - tcpdump
+          - s-nail #mailx was removed
         state: present
       when: inventory_hostname in groups['proxy']
 
-    - name: Install lsof on the database hosts
-      ansible.builtin.dnf:
-        name: lsof
+    - name: Installs lsof and mailx packages on hosts in the database host groups
+      ansible.builtin.package:
+        name:
+          - lsof
+          - s-nail #mailx was removed
         state: present
       when: inventory_hostname in groups['database']
 ` }, RUN("packages.yml")] },
