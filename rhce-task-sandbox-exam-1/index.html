@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-8VEU88uB4CkJzKtl+wWky8a2xc0QwEDGGLmSFSRJKz8='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-LiT3Io3CGBZz0d8Xwx9jxTvYVb6d84dJLE82mH6/QrM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -626,6 +626,8 @@ function whenEval(expr, host, sim){
   // the match and search tests turn the value into text themselves, so "| string" is optional
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*string\\s*)?(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*int\\s*)?(<=|>=|<|>|==|!=)\\s*(\\d+)\\b", "g"), (m, a, b, op, n) => put(false, "N", { k: a || b, op: op, n: parseFloat(n) }));
+  // a variable that set_fact filled from the memory fact stands for that fact
+  if (sim && sim.memAlias) Object.keys(sim.memAlias).forEach(k => { if (/^\w+$/.test(k)) s = s.replace(new RegExp("\\b" + k + "\\b", "g"), "ansible_memtotal_mb"); });
   s = s.replace(/(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?(<=|>=|<|>|==|!=)\s*(\d+)\b/g, (m, op, n) => put(false, "M", { op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_os_family|ansible_facts(?:\.os_family|\[['"]os_family['"]\]))\s*(==|!=)\s*['"](\w+)['"]/g, (m, op, v) => put(op === "!=", "F", v));
   s = s.replace(/\bitem(?:\.(\w+)|\[['"](\w+)['"]\])\s*(==|!=)\s*['"]([^'"]*)['"]/g, (m, a, b, op, val) => put(op === "!=", "I", { k: a || b, v: val }));
@@ -1847,6 +1849,9 @@ function connectErr(env, h, ruser, pw){
   }
   return "Failed to connect to the host via ssh: " + ruser + "@" + h + ": Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).";
 }
+const MEM_FACT_RE = /^\s*{{\s*(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?}}\s*$/;
+// The set_fact keys of one task that copy the memory fact, added to `into`.
+function memAliases(args, into){ if (isObj(args)) Object.keys(args).forEach(k => { if (typeof args[k] === "string" && MEM_FACT_RE.test(args[k])) into[k] = 1; }); return into; }
 function simFacts(env, h){ const n = nodeOf(env, h), f = NODE_FACTS[shortHost(h)] || {}; return { vgs: Object.assign({}, f.vgs || {}, n.vgs), mem: f.mem, disks: f.disks || {} }; }
 function sizeMb(v, whole){
   const s = String(v === undefined || v === null ? "" : v).trim(), m = s.match(/^([\d.]+)\s*([a-zA-Z%]*)$/);
@@ -1876,7 +1881,7 @@ function modOutcome(X, fq, short, args, h, become){
   const env = X.env, t = X.t || {}, item = X.item, lvars = X.lvars || {};
   const A = k => rendItem(args[k], item);
   const pe = paramError(fq, args); if (pe) return { f: fmsg(pe) };
-  if (short === "debug") { if (args.var !== undefined) return { s: "ok", body: "{\n    \"" + args.var + "\": \"(the value is not simulated)\"\n}" }; return { s: "ok", body: "{\n    \"msg\": " + JSON.stringify(args.msg === undefined ? "Hello world!" : args.msg) + "\n}" }; }
+  if (short === "debug") { if (args.var !== undefined) return { s: "ok", body: "{\n    \"" + args.var + "\": \"" + (X.facts && X.facts.memAlias && X.facts.memAlias[args.var] && X.facts.mem !== undefined ? X.facts.mem : "(the value is not simulated)") + "\"\n}" }; return { s: "ok", body: "{\n    \"msg\": " + JSON.stringify(args.msg === undefined ? "Hello world!" : args.msg) + "\n}" }; }
   if (short === "fail") return { f: fmsg(args.msg === undefined ? "Failed as requested from task" : String(args.msg)) };
   const root = become || X.ruser === "root";
   if (become && LOCAL_MODS.indexOf(short) < 0 && !canSudo(env, h, X.ruser)) return { f: "{\"msg\": \"Missing sudo password\"}" };
@@ -2060,7 +2065,8 @@ function execPlays(env, doc, R, out){
       const reach = () => hosts.forEach(h => { const ce = connectErr(env, h, ruser, null); if (!ce) { stat(h); return; } out("fatal: [" + h + "]: UNREACHABLE! => {\"changed\": false, \"msg\": " + JSON.stringify(ce) + ", \"unreachable\": true}"); stat(h).unreachable++; dead[h] = true; });
       let reached = false;
       if (!falsy(p.gather_facts === undefined ? true : p.gather_facts)) { out("\n" + STARS("TASK [Gathering Facts]")); reach(); reached = true; hosts.filter(h => !dead[h]).forEach(h => { if (playBecome && !canSudo(env, h, ruser)) return fatal(h, "{\"msg\": \"Missing sudo password\"}"); out("ok: [" + h + "]"); stat(h).ok++; }); }
-      const simOf = h => simFacts(env, h);
+      const memAlias = {};
+      const simOf = h => Object.assign(simFacts(env, h), { memAlias: memAlias });
       const lookupFile = (srcName, sub, role) => {
         const s = String(srcName); if (/{{/.test(s)) return { skip: true };
         const cands = s[0] === "/" ? [s] : (role ? [role.dir + "/" + sub + "/" + s, role.dir + "/" + s] : []).concat([cx.pbDir + "/" + sub + "/" + s, cx.pbDir + "/" + s]).map(x => resolveP("/", x));
@@ -2101,6 +2107,7 @@ function execPlays(env, doc, R, out){
         let args = t[key]; args = isObj(args) ? args : (args === null || args === undefined ? {} : kvArgs(args)); if (isObj(t.args)) args = Object.assign({}, args, t.args);
         const lvars = Object.assign({}, inh.vars, isObj(t.vars) ? t.vars : {});
         const live = lhosts.filter(h => !dead[h]); if (!live.length) return;
+        if (short === "set_fact") memAliases(args, memAlias);
         const cond = (h, item) => { for (const w of whens) { const r = whenEval(w, h, Object.assign(simOf(h), { item: item })); if (r.err) return { err: w }; if (!r.v) return { v: false }; } return { v: true }; };
         const condErr = w => "{\"msg\": \"The conditional check '" + String(w).replace(/"/g, "\\\"") + "' failed. The error was: template error while templating string: expected token 'end of statement block'. String: {% if " + String(w).replace(/"/g, "\\\"") + " %} True {% else %} False {% endif %}\"}";
         const title = (inh.role ? inh.role.name + " : " : "") + (t.name !== undefined && t.name !== null ? String(t.name) : key);
