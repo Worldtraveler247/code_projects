@@ -116,7 +116,10 @@ o = s.task(Q("Q3"), edit("motd.yml", t => t.replace("  become: true\n", "")));
 says("task 3 without privilege escalation", o, /Permission denied: b'\/etc\/motd'[\s\S]*failed=1/);
 says("   passes with -b on the command line", s.cmd("ansible-playbook motd.yml -b"), /failed=0/);
 o = s.task(Q("Q14"));
-says("task 14 before the mount of task 9", o, /Destination directory \/mnt\/mysql_backups does not exist/);
+// The answer creates the directory itself, so it runs before task 9; without that first task it must fail.
+says("task 14 before the mount of task 9 creates the directory itself", o, /TASK \[create \/mnt\/mysql_backups directory\][^\n]*\nchanged: [\s\S]*failed=0/);
+{ const s2 = session(); ["Q1", "Q2"].forEach(id => s2.task(Q(id)));
+  says("   and fails there without its directory task", s2.task(Q("Q14"), st => { st[0].text = st[0].text.replace(/    - name: create \/mnt\/mysql_backups directory[\s\S]*?group: 'automation'\n/, ""); }), /Destination directory \/mnt\/mysql_backups does not exist/); }
 o = s.task(Q("Q9"));
 says("task 9 before the repository of task 8", o, /No package mysql-community-server available/);
 s.task(Q("Q8")); o = s.task(Q("Q9"));
