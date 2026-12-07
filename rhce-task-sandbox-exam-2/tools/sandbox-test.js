@@ -58,7 +58,7 @@ check("the Jump in switch is in the top bar and is wired to the task list", /<bu
 check("there are 16 tasks, numbered 1 to 16", X.EXAM.length === 16 && X.EXAM.every((q, i) => q.id === "Q" + (i + 1)));
 
 console.log("== model answers, replayed in order through the shell, must leave every task in place ==");
-{ const s = session(); X.EXAM.forEach(q => { const o = s.task(q); full(q.id + " " + q.title, s, q.id); if (/fatal:|FAILED|UNREACHABLE|ERROR!|command not found/.test(o)) check(q.id + " runs without an error line", false, o); }); }
+{ const s = session(); X.EXAM.forEach(q => { const o = s.task(q); full(q.id + " " + q.title, s, q.id); if (/fatal:|FAILED|UNREACHABLE|ERROR!|command not found/.test(o.replace(/fatal: [^\n]*\n\.\.\.ignoring/g, ""))) check(q.id + " runs without an error line", false, o); }); }
 
 console.log("== an untouched system must meet no requirement of any task ==");
 X.EXAM.forEach(q => { const g = X.gradeQuestion(q, X.newEnv()); check(q.id + " empty -> " + g.got + "/" + g.of, g.got === 0, g.res.filter(r => r.ok).map(r => "met on a bare system: " + r.msg).join("\n")); });
@@ -124,7 +124,9 @@ says("task 9 after task 8 runs clean on ansible4", o, /ansible4\.lab\.yellowtail
 o = s.task(Q("Q9"), edit("roles/sample-mysql/tasks/main.yml", t => t.replace("device: /dev/sdb\n", "device: /dev/sdc\n")));
 says("task 9 on a disk that is not there", o, /Could not stat device \/dev\/sdc/);
 o = s.task(Q("Q13"));
-says("task 13: the message appears on the small node only", o, /TASK \[Report[^\n]*\n(?:[^\n]*\n)*?ok: \[ansible1\.lab\.yellowtail\.tech\] => {\n    "msg": "Server memory less than 2048MB"\n}\nskipping: \[ansible2/);
+says("task 13: the message appears on the small node only", o, /TASK \[Display failed message[^\n]*\n(?:[^\n]*\n)*?fatal: \[ansible1\.lab\.yellowtail\.tech\]: FAILED! => {"changed": false, "msg": "Server memory less than 2048MB"}\n\.\.\.ignoring\nskipping: \[ansible2/);
+says("task 13: swappiness is skipped on the small node and set on the others", o, /TASK \[Set vm\.swappiness[^\n]*\nskipping: \[ansible1\.[^\n]*\nchanged: \[ansible2\./);
+says("task 13: the copied memory fact is displayed", o, /"memory_mb": "1771"/);
 says("   and swappiness is skipped there", o, /TASK \[Set vm\.swappiness[^\n]*\nskipping: \[ansible1\.lab\.yellowtail\.tech\]\nchanged: \[ansible2/);
 s.task(Q("Q5")); o = s.task(Q("Q6"));
 check("task 6: alice and vincent on the web servers, sandy and patrick on the database host", ["ansible2", "ansible3"].every(h => { const u = X.nodeOf(s.env, h).users; return u.alice && u.vincent && !u.sandy && !u.patrick; }) && (() => { const u = X.nodeOf(s.env, "ansible4").users; return u.sandy && u.patrick && !u.alice; })(), o);

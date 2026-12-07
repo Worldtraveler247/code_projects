@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 2 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 2, in a simulated control-node terminal with ad hoc commands, SSH keys and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-ATIVo7b8Gxvm8iJQMLFKeLBWM5xcfJGQw3Kja9WHUaA='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-1zEf7aG7K2j1FjwTzs1BC1psutjU4O3X+ajseglkWU0='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -582,6 +582,8 @@ function whenEval(expr, host, sim){
   // the match and search tests turn the value into text themselves, so "| string" is optional
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*string\\s*)?(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*int\\s*)?(<=|>=|<|>|==|!=)\\s*(\\d+)\\b", "g"), (m, a, b, op, n) => put(false, "N", { k: a || b, op: op, n: parseFloat(n) }));
+  // a variable that set_fact filled from the memory fact stands for that fact
+  if (sim && sim.memAlias) Object.keys(sim.memAlias).forEach(k => { if (/^\w+$/.test(k)) s = s.replace(new RegExp("\\b" + k + "\\b", "g"), "ansible_memtotal_mb"); });
   s = s.replace(/(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?(<=|>=|<|>|==|!=)\s*(\d+)\b/g, (m, op, n) => put(false, "M", { op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_os_family|ansible_facts(?:\.os_family|\[['"]os_family['"]\]))\s*(==|!=)\s*['"](\w+)['"]/g, (m, op, v) => put(op === "!=", "F", v));
   s = s.replace(/\bitem(?:\.(\w+)|\[['"](\w+)['"]\])\s*(==|!=)\s*['"]([^'"]*)['"]/g, (m, a, b, op, val) => put(op === "!=", "I", { k: a || b, v: val }));
@@ -1441,28 +1443,41 @@ pid-file=/var/run/mysqld/mysqld.pid
   spec: `<ul><li>Create a playbook <code>/home/automation/plays/sysctl.yml</code> that runs on all inventory hosts and does the following:<ul><li>If a server has more than <code>2048MB</code> of RAM, the parameter <code>vm.swappiness</code> is set to <code>10</code></li><li>If a server has less than <code>2048MB</code> of RAM, the following error message is displayed:<br><code>Server memory less than 2048MB</code></li></ul></li></ul>`,
   checks: (function(){
     const pb = "sysctl.yml";
-    const on = (x, mem) => x.whens.length > 0 && x.whens.every(w => whenEval(w, "ansible1", { mem: mem }).v);
+    // a variable that set_fact filled from the memory fact counts as that fact
+    const al = c => { const o = {}; allTasks(D(c, pb)).forEach(x => memAliases(mod(x.t, ["set_fact"]), o)); return o; };
+    const usesMem = (c, x) => /memtotal_mb/.test(whenText(x)) || Object.keys(al(c)).some(k => new RegExp("\\b" + k + "\\b").test(whenText(x)));
+    const on = (c, x, mem) => x.whens.length > 0 && x.whens.every(w => whenEval(w, "ansible1", { mem: mem, memAlias: al(c) }).v);
     return [ckShape(pb), { msg: "The playbook runs on all inventory hosts", fn: c => allHostsPlay(c, pb) },
-      { msg: "vm.swappiness is set to 10 where there is more than 2048 MB of RAM, and only there", fn: c => allTasks(D(c, pb)).some(x => { const a = mod(x.t, ["sysctl"]); return a && a.name === "vm.swappiness" && String(a.value).trim() === "10" && !/absent/.test(String(a.state)) && /memtotal_mb/.test(whenText(x)) && on(x, 4096) && !on(x, 1024); }) },
-      { msg: "Where there is less than 2048 MB of RAM, exactly \"Server memory less than 2048MB\" is displayed, and only there", fn: c => msgTask(allTasks(D(c, pb)), "Server memory less than 2048MB").some(x => /memtotal_mb/.test(whenText(x)) && on(x, 1024) && !on(x, 4096)) },
+      { msg: "vm.swappiness is set to 10 where there is more than 2048 MB of RAM, and only there", fn: c => allTasks(D(c, pb)).some(x => { const a = mod(x.t, ["sysctl"]); return a && a.name === "vm.swappiness" && String(a.value).trim() === "10" && !/absent/.test(String(a.state)) && usesMem(c, x) && on(c, x, 4096) && !on(c, x, 1024); }) },
+      { msg: "Where there is less than 2048 MB of RAM, exactly \"Server memory less than 2048MB\" is displayed, and only there", fn: c => msgTask(allTasks(D(c, pb)), "Server memory less than 2048MB").some(x => usesMem(c, x) && on(c, x, 1024) && !on(c, x, 4096)) },
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "ansible ansible1.lab.yellowtail.tech -m ansible.builtin.setup -a 'filter=ansible_memtotal_mb'" }, { vim: "sysctl.yml", text: `---
-- name: Tune swappiness by memory size
+- name: Use conditionals to control play execution
   hosts: all
   become: true
   tasks:
-    - name: Set vm.swappiness where there is more than 2048 MB of RAM
+
+    - name: check RAM on hosts
+      ansible.builtin.set_fact:
+        memory_mb: "{{ansible_facts['memtotal_mb']}}"
+
+    - name: Set vm.swappiness to 10 if a server has more than 2048MB of RAM
       ansible.posix.sysctl:
         name: vm.swappiness
-        value: "10"
+        value: '10'
         state: present
-      when: ansible_facts['memtotal_mb'] > 2048
+      when: memory_mb | int > 2048
 
-    - name: Report the servers with less than 2048 MB of RAM
+    - name: Display failed message when server RAM has less than 2048MB
+      ansible.builtin.fail:
+        msg: 'Server memory less than 2048MB'
+      when: memory_mb | int <= 2048
+      ignore_errors: yes
+
+    - name: display memory_mb
       ansible.builtin.debug:
-        msg: Server memory less than 2048MB
-      when: ansible_facts['memtotal_mb'] < 2048
+        var: memory_mb
 ` }, RUN("sysctl.yml")] },
 
 { id: "Q14", title: "Use Archiving",
@@ -1917,6 +1932,9 @@ function connectErr(env, h, ruser, pw){
   }
   return "Failed to connect to the host via ssh: " + ruser + "@" + h + ": Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).";
 }
+const MEM_FACT_RE = /^\s*{{\s*(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?}}\s*$/;
+// The set_fact keys of one task that copy the memory fact, added to `into`.
+function memAliases(args, into){ if (isObj(args)) Object.keys(args).forEach(k => { if (typeof args[k] === "string" && MEM_FACT_RE.test(args[k])) into[k] = 1; }); return into; }
 function simFacts(env, h){ const n = nodeOf(env, h), f = NODE_FACTS[shortHost(h)] || {}; return { vgs: Object.assign({}, f.vgs || {}, n.vgs), mem: f.mem, disks: f.disks || {} }; }
 function sizeMb(v, whole){
   const s = String(v === undefined || v === null ? "" : v).trim(), m = s.match(/^([\d.]+)\s*([a-zA-Z%]*)$/);
@@ -1946,7 +1964,7 @@ function modOutcome(X, fq, short, args, h, become){
   const env = X.env, t = X.t || {}, item = X.item, lvars = X.lvars || {};
   const A = k => rendItem(args[k], item);
   const pe = paramError(fq, args); if (pe) return { f: fmsg(pe) };
-  if (short === "debug") { if (args.var !== undefined) return { s: "ok", body: "{\n    \"" + args.var + "\": \"(the value is not simulated)\"\n}" }; return { s: "ok", body: "{\n    \"msg\": " + JSON.stringify(args.msg === undefined ? "Hello world!" : args.msg) + "\n}" }; }
+  if (short === "debug") { if (args.var !== undefined) return { s: "ok", body: "{\n    \"" + args.var + "\": \"" + (X.facts && X.facts.memAlias && X.facts.memAlias[args.var] && X.facts.mem !== undefined ? X.facts.mem : "(the value is not simulated)") + "\"\n}" }; return { s: "ok", body: "{\n    \"msg\": " + JSON.stringify(args.msg === undefined ? "Hello world!" : args.msg) + "\n}" }; }
   if (short === "fail") return { f: fmsg(args.msg === undefined ? "Failed as requested from task" : String(args.msg)) };
   const root = become || X.ruser === "root";
   if (become && LOCAL_MODS.indexOf(short) < 0 && !canSudo(env, h, X.ruser)) return { f: "{\"msg\": \"Missing sudo password\"}" };
@@ -2130,7 +2148,8 @@ function execPlays(env, doc, R, out){
       const reach = () => hosts.forEach(h => { const ce = connectErr(env, h, ruser, null); if (!ce) { stat(h); return; } out("fatal: [" + h + "]: UNREACHABLE! => {\"changed\": false, \"msg\": " + JSON.stringify(ce) + ", \"unreachable\": true}"); stat(h).unreachable++; dead[h] = true; });
       let reached = false;
       if (!falsy(p.gather_facts === undefined ? true : p.gather_facts)) { out("\n" + STARS("TASK [Gathering Facts]")); reach(); reached = true; hosts.filter(h => !dead[h]).forEach(h => { if (playBecome && !canSudo(env, h, ruser)) return fatal(h, "{\"msg\": \"Missing sudo password\"}"); out("ok: [" + h + "]"); stat(h).ok++; }); }
-      const simOf = h => simFacts(env, h);
+      const memAlias = {};
+      const simOf = h => Object.assign(simFacts(env, h), { memAlias: memAlias });
       const lookupFile = (srcName, sub, role) => {
         const s = String(srcName); if (/{{/.test(s)) return { skip: true };
         const cands = s[0] === "/" ? [s] : (role ? [role.dir + "/" + sub + "/" + s, role.dir + "/" + s] : []).concat([cx.pbDir + "/" + sub + "/" + s, cx.pbDir + "/" + s]).map(x => resolveP("/", x));
@@ -2171,6 +2190,7 @@ function execPlays(env, doc, R, out){
         let args = t[key]; args = isObj(args) ? args : (args === null || args === undefined ? {} : kvArgs(args)); if (isObj(t.args)) args = Object.assign({}, args, t.args);
         const lvars = Object.assign({}, inh.vars, isObj(t.vars) ? t.vars : {});
         const live = lhosts.filter(h => !dead[h]); if (!live.length) return;
+        if (short === "set_fact") memAliases(args, memAlias);
         const cond = (h, item) => { for (const w of whens) { const r = whenEval(w, h, Object.assign(simOf(h), { item: item })); if (r.err) return { err: w }; if (!r.v) return { v: false }; } return { v: true }; };
         const condErr = w => "{\"msg\": \"The conditional check '" + String(w).replace(/"/g, "\\\"") + "' failed. The error was: template error while templating string: expected token 'end of statement block'. String: {% if " + String(w).replace(/"/g, "\\\"") + " %} True {% else %} False {% endif %}\"}";
         const title = (inh.role ? inh.role.name + " : " : "") + (t.name !== undefined && t.name !== null ? String(t.name) : key);
