@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 1 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 1, in a simulated control-node terminal with account bootstrap, an ad hoc repository script, Galaxy collections and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-n62Aa9ykKsJrZZgbfieV9W5Tr3wPqhcAp4fTWbyOW8k='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-DDZKNJ0QckKFeHTh92zvyjsUSeg/sQoVb/LBeZTAj6w='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -623,7 +623,8 @@ function whenEval(expr, host, sim){
   s = s.replace(new RegExp("\\(\\s*" + IT + "\\s*\\|\\s*string\\s*\\)\\s*(?:\\|\\s*first|\\[0\\])\\s*(==|!=)\\s*['\"](\\w)['\"]", "g"), (m, a, b, op, ch) => put(op === "!=", "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*\\|\\s*string\\s*(?:\\|\\s*first|\\[0\\])\\s*(==|!=)\\s*['\"](\\w)['\"]", "g"), (m, a, b, op, ch) => put(op === "!=", "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\(\\s*" + IT + "\\s*\\|\\s*string\\s*\\)\\s*(?:is\\s+(not\\s+)?(?:match|search)\\(\\s*" + QC + "\\s*\\)|\\.startswith\\(\\s*" + QC + "\\s*\\))", "g"), (m, a, b, n, c1, c2) => put(!!n, "S", { k: a || b, v: c1 || c2 }));
-  s = s.replace(new RegExp("\\b" + IT + "\\s*\\|\\s*string\\s*(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
+  // the match and search tests turn the value into text themselves, so "| string" is optional
+  s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*string\\s*)?(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*int\\s*)?(<=|>=|<|>|==|!=)\\s*(\\d+)\\b", "g"), (m, a, b, op, n) => put(false, "N", { k: a || b, op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?(<=|>=|<|>|==|!=)\s*(\d+)\b/g, (m, op, n) => put(false, "M", { op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_os_family|ansible_facts(?:\.os_family|\[['"]os_family['"]\]))\s*(==|!=)\s*['"](\w+)['"]/g, (m, op, v) => put(op === "!=", "F", v));
@@ -1342,7 +1343,7 @@ collections:
         content: "Development\\n"
         dest: /webdev/index.html
         setype: httpd_sys_content_t
-` }, RUN("webcontent.yml")] },
+` }, RUN("webcontent.yml"), { sh: "ansible dev -m ansible.builtin.command -a 'ls -ld /webdev /var/www/html/webdev'" }] },
 
 { id: "Q13", title: "Generate a Hardware Report",
   files: [{ path: P("hwreport.yml"), lang: "yaml" }],
@@ -1635,6 +1636,10 @@ Object.keys(COLL_TARS).concat(Object.keys(ROLE_TARS)).forEach(f => { REMOTE[URL_
 const BASE_GROUPS = ["root", "wheel", "users", "adm", "sys", "daemon", "apache", "nobody"];
 function nodeOf(env, h){ const s = shortHost(h); if (!env.nodes[s]) env.nodes[s] = { groups: [], lvs: {}, users: {}, keys: {}, sudo: {}, dirs: {}, files: {}, parts: {}, vgs: {}, repos: {}, pkgs: {} }; return env.nodes[s]; }
 function knownHost(h){ return RESOLVES(String(h)); }
+// What `ls -ld` prints for paths the file module has made on a managed node.
+function modeStr(m, kind){ const s = String(m === undefined || m === null ? "" : m).trim(); if (!/^[0-7]{3,4}$/.test(s)) return kind + "rwxr-xr-x"; const d = s.length === 4 ? s : "0" + s, sp = +d[0]; const tri = (b, on, ch) => (b & 4 ? "r" : "-") + (b & 2 ? "w" : "-") + (on ? (b & 1 ? ch : ch.toUpperCase()) : (b & 1 ? "x" : "-")); return kind + tri(+d[1], sp & 4, "s") + tri(+d[2], sp & 2, "s") + tri(+d[3], sp & 1, "t"); }
+function lsStamp(){ const d = new Date(), M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], p = n => (n < 10 ? "0" : "") + n; return M[d.getMonth()] + " " + (d.getDate() < 10 ? " " : "") + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+function lsLd(node, paths){ const meta = node.meta || {}, lines = [], miss = []; paths.forEach(p => { const m = meta[p]; if (m && m.k === "l") lines.push("lrwxrwxrwx. 1 root root " + String(m.src).length + " " + lsStamp() + " " + p + " -> " + m.src); else if (node.dirs[p] || (m && m.k === "d")) lines.push(modeStr(m && m.mode, "d") + ". 2 " + ((m && m.owner) || "root") + " " + ((m && m.group) || "root") + " " + (Object.keys(node.files).some(f => f.indexOf(p + "/") === 0) ? 24 : 6) + " " + lsStamp() + " " + p); else miss.push(p); }); return { lines: lines, miss: miss }; }
 
 // --- configuration, inventory, collections, roles ------------------------------------
 function findCfg(env, cwd){
@@ -1921,7 +1926,7 @@ function modOutcome(X, fq, short, args, h, become){
   }
   if (short === "yum_repository" && live) { if (absent) delete node.repos[String(A("name"))]; else node.repos[String(A("name"))] = { description: args.description, baseurl: args.baseurl, gpgcheck: args.gpgcheck, gpgkey: args.gpgkey, enabled: args.enabled }; }
   if (["dnf", "yum", "package"].indexOf(short) >= 0 && !/^(absent|removed)$/.test(String(args.state))) {
-    const names = resolveList(args.name !== undefined ? args.name : args.pkg, t, lvars).map(n => rendItem(n, item)).filter(n => !/{{/.test(n));
+    const names = resolveList(args.name !== undefined ? args.name : args.pkg, t, lvars).map(n => rendItem(n, item)).filter(n => !/{{/.test(n)).map(n => String(n).replace(/\.(x86_64|noarch|aarch64|i686)$/, ""));
     // A node installs nothing until the base repositories of the lab are defined on it.
     const miss = names.filter(n => n !== "*" && ((PKG_REPO[n] && !node.repos[PKG_REPO[n]]) || !BASE_REPOS.every(r => node.repos[r])));
     if (miss.length) return { f: "{\"changed\": false, \"failures\": [\"No package " + miss[0] + " available.\"], \"msg\": \"Failed to install some of the specified packages\", \"rc\": 1, \"results\": []}" };
@@ -1951,7 +1956,7 @@ function modOutcome(X, fq, short, args, h, become){
       }
     }
   }
-  if (short === "file" && typeof tgt === "string" && live) { if (args.state === "directory") node.dirs[tgt] = 1; else if (absent) { delete node.dirs[tgt]; delete node.files[tgt]; } else if (args.state === "touch") node.files[tgt] = 1; }
+  if (short === "file" && typeof tgt === "string" && live) { if (args.state === "directory") { node.dirs[tgt] = 1; node.meta = node.meta || {}; node.meta[tgt] = { k: "d", mode: args.mode, owner: args.owner, group: args.group }; } else if (absent) { delete node.dirs[tgt]; delete node.files[tgt]; if (node.meta) delete node.meta[tgt]; } else if (args.state === "touch") node.files[tgt] = 1; else if (args.state === "link" && args.src !== undefined) { node.meta = node.meta || {}; node.meta[tgt] = { k: "l", src: String(args.src) }; } }
   if (short === "template" && args.src !== undefined) {
     const f = X.lookupFile(args.src, "templates", X.role); if (f.err) return { f: fmsg(f.err) };
     if (f.path) { const jp = jinjaProblem(env.fs[f.path].x); if (jp) return { f: fmsg("AnsibleError: template error while templating string: " + jp) }; }
@@ -2442,6 +2447,7 @@ function makeShell(env, io){
             else if (c === "hostname") o = FQDN_OF(shortHost(h));
             else if (c === "id") o = who === "root" ? "uid=0(root) gid=0(root) groups=0(root) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023" : "uid=1001(" + who + ") gid=1001(" + who + ") groups=1001(" + who + ")" + (((node.users[who] || {}).groups || []).map((g, i) => "," + (g === "wheel" ? 10 : 1100 + i) + "(" + g + ")").join(""));
             else if (c === "sudo -l" || c === "sudo -n true" || c === "sudo whoami") { if (!canSudo(env, h, ruser)) { ok = false; out(h + " | FAILED | rc=1 >>\nsudo: a password is requirednon-zero return code"); return; } o = c === "sudo whoami" ? "root" : (c === "sudo -l" ? "User " + ruser + " may run the following commands on " + shortHost(h) + ":\n    (ALL) NOPASSWD: ALL" : ""); }
+            else if (/^ls\s+-(ld|dl)\s+\S/.test(c)) { const r = lsLd(node, c.split(/\s+/).slice(2)); if (r.miss.length) { ok = false; out(h + " | FAILED | rc=2 >>\n" + r.lines.concat(r.miss.map(p => "ls: cannot access '" + p + "': No such file or directory")).join("\n") + "non-zero return code"); return; } o = r.lines.join("\n"); }
             else unsim = c;
             out(h + " | CHANGED | rc=0 >>" + (o ? "\n" + o : ""));
             return;
@@ -2459,7 +2465,7 @@ function makeShell(env, io){
           out(h + " | " + (r.s === "changed" ? "CHANGED" : "SUCCESS") + " => {\n    \"ansible_facts\": {\n        \"discovered_interpreter_python\": \"/usr/bin/python3\"\n    },\n    \"changed\": " + (r.s === "changed") + "\n}");
         });
         if (unsim === "setup") SIM("only the facts these tasks use are simulated; a real node reports several hundred");
-        else if (unsim) SIM("the output of '" + unsim + "' on a managed node is not simulated. Simulated there: whoami, id, hostname, sudo -l.");
+        else if (unsim) SIM("the output of '" + unsim + "' on a managed node is not simulated. Simulated there: whoami, id, hostname, sudo -l, ls -ld.");
         cb(ok);
       };
       const becomePw = pw => { if (f.o["-K"] || f.o["--ask-become-pass"]) ask("BECOME password" + (pw !== null ? "[defaults to SSH password]" : "") + ": ", true, () => run(pw)); else run(pw); };
@@ -2826,10 +2832,28 @@ function makeShell(env, io){
     if (scriptDepth > 3) { out("bash: " + arg + ": too many levels of scripts"); return cb(false); }
     const text = n.v !== undefined ? vaultText(n) : String(n.x);
     const lines = text.replace(/\\\n/g, " ").split("\n").map(l => l.trim()).filter(l => l && l[0] !== "#");
+    const sv = {};
     let allOk = true, i = 0; scriptDepth++;
     const fin = () => { scriptDepth--; env.runs[abs] = { h: hashText(text), ok: allOk && lines.length > 0, user: env.user, at: Date.now() }; cb(allOk); };
-    const next = () => { if (i >= lines.length || /^exit\b/.test(lines[i])) return fin(); execLine(lines[i++], ok => { if (!ok) allOk = false; next(); }); };
+    // A script's own variables: NAME=value lines, then $NAME or ${NAME} in the lines after them.
+    const next = () => {
+      if (i >= lines.length || /^exit\b/.test(lines[i])) return fin();
+      const ln = lines[i++], as = ln.match(/^([A-Za-z_]\w*)=("[^"]*"|'[^']*'|\S*)$/);
+      if (as) { const v = as[2]; sv[as[1]] = v[0] === "'" ? v.slice(1, -1) : shExpand(v.replace(/^"|"$/g, ""), sv); return next(); }
+      execLine(shExpand(ln, sv), ok => { if (!ok) allOk = false; next(); });
+    };
     next();
+  }
+  // As bash does it: no expansion between single quotes, unless they sit inside double quotes.
+  function shExpand(s, vars){
+    let o = "", q = null; s = String(s);
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q === null && (c === "'" || c === '"')) q = c; else if (q === c) q = null;
+      if (c === "$" && q !== "'") { const m = s.slice(i).match(/^\$(?:\{(\w+)\}|([A-Za-z_]\w*))/), k = m && (m[1] || m[2]); if (m && Object.prototype.hasOwnProperty.call(vars, k)) { o += vars[k]; i += m[0].length - 1; continue; } }
+      o += c;
+    }
+    return o;
   }
   CMDS.bash = (tk, cb) => { const p = tk.slice(1).filter(x => x[0] !== "-")[0]; if (!p) { SIM("a nested shell is not simulated; give a script: " + tk[0] + " FILE"); return cb(false); } runScript(p, false, cb); };
   CMDS.sh = CMDS.bash; CMDS.source = CMDS.bash;

@@ -111,6 +111,9 @@ says("   and the downloaded playbook as it comes does nothing useful yet", (s.cm
 s.task(Q("Q14")); o = s.task(Q("Q15"));
 check("task 15: developers on the development and testing nodes, the manager on the production nodes", (() => { const u = h => X.nodeOf(s.env, h).users; return u(N1).bob && u(N1).fred && !u(N1).sally && u(X.HOSTS[1]).bob && u(X.HOSTS[1]).sally && u(X.HOSTS[2]).sally && !u(X.HOSTS[2]).bob && !u(N4).bob && !u(N4).sally; })(), o);
 says("task 16: the old password no longer opens the vault", (s.task(Q("Q16")), s.cmd("ansible-vault view sal.yml", ["insecure4sure"])), /Decryption failed/);
+o = s.task(Q("Q12"));
+says("task 12: ls -ld shows the set-group-ID directory and the link", o, /servera \| CHANGED \| rc=0 >>\ndrwxrwsr-x\. 2 root devops \d+ \w{3} [ \d]\d \d\d:\d\d \/webdev\nlrwxrwxrwx\. 1 root root 7 \w{3} [ \d]\d \d\d:\d\d \/var\/www\/html\/webdev -> \/webdev/);
+says("   and a path that is not there fails as ls does", s.cmd("ansible dev -m ansible.builtin.command -a 'ls -ld /nowhere'"), /servera \| FAILED \| rc=2 >>\nls: cannot access '\/nowhere': No such file or directory/);
 
 console.log("== graded mode, driven through the page's own interface code against a stand-in for the browser ==");
 { const els = {}, ticks = [], saved = {};
