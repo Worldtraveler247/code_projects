@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 2 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 2, in a simulated control-node terminal with ad hoc commands, SSH keys and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-VVC1QFIQRYojiUFGNSN0T9FpUK6/m4sTxNeF9KQMIxo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-zuKnJoAwhvSTIwjXvVCl6tuhqSmqiCJsAQUTbPcQt9k='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -1323,7 +1323,7 @@ pid-file=/var/run/mysqld/mysqld.pid
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "mkdir -p roles" }, { sh: "ansible-galaxy role init --init-path roles sample-apache" }, { vim: "roles/sample-apache/tasks/main.yml", text: `---
-- name: Install the web server packages
+- name: install packages
   ansible.builtin.dnf:
     name:
       - httpd
@@ -1331,33 +1331,33 @@ pid-file=/var/run/mysqld/mysqld.pid
       - php
     state: present
 
-- name: Start and enable the Apache service
+- name: Ensure Apache is enabled and started on boot
   ansible.builtin.service:
     name: httpd
+    enabled: yes
     state: started
-    enabled: true
 
-- name: Allow HTTP and HTTPS through the firewall
+- name: allow http and https traffic on firewall
   ansible.posix.firewalld:
     port: "{{ item }}"
-    permanent: true
     immediate: true
+    permanent: true
     state: enabled
   loop:
     - 80/tcp
     - 443/tcp
 
-- name: Create the index page from the template
+- name: Create /var/www/html/index.html file using jinja template
   ansible.builtin.template:
     src: index.html.j2
     dest: /var/www/html/index.html
-  notify: Restart httpd
+  notify: restart_httpd
 ` }, { vim: "roles/sample-apache/handlers/main.yml", text: `---
-- name: Restart httpd
+- name: restart_httpd
   ansible.builtin.service:
     name: httpd
     state: restarted
-` }, { vim: "roles/sample-apache/templates/index.html.j2", text: `The address of the server is: {{ ansible_default_ipv4.address }}
+` }, { vim: "roles/sample-apache/templates/index.html.j2", text: `The address of the server is: {{ansible_facts['default_ipv4']['address']}}
 ` }, { vim: "apache.yml", text: `---
 - name: Deploy the Apache web server
   hosts: webservers
