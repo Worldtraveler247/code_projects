@@ -90,8 +90,9 @@ says("root without a password prompt is refused", s.cmd("ansible all -u root -m 
 says("root with -k reaches every node", s.cmd("ansible all -u root -k -m ping", ["pw"]), /ansible4\.lab\.yellowtail\.tech \| SUCCESS[\s\S]*pong/);
 s.write("adhoc", Q("Q2").steps.find(x => x.vim === "adhoc").text);
 says("a script that is not executable", s.cmd("./adhoc"), /bash: \.\/adhoc: Permission denied/);
-o = s.cmd("bash adhoc", ["pw", "pw", "pw"]);
-says("bash adhoc runs the three commands", o, /CHANGED[\s\S]*CHANGED[\s\S]*CHANGED/); check("   and nothing fails", !/FAILED|UNREACHABLE/.test(o), o);
+o = s.cmd("bash adhoc", ["pw", "pw", "pw", "pw"]);
+says("bash adhoc runs the four commands", o, /CHANGED[\s\S]*CHANGED[\s\S]*CHANGED[\s\S]*CHANGED/); check("   and nothing fails", !/FAILED|UNREACHABLE/.test(o), o);
+check("   and the script's own variables are filled in: $USER became automation, on every node", X.HOSTS.every(h => { const n = X.nodeOf(s.env, h); return !!n.users.automation && !n.users["$USER"] && !!n.dirs["/home/automation/.ssh"] && !!n.files["/etc/sudoers.d/automation"]; }));
 s.cmd("su - automation"); s.cmd("cd plays");
 says("automation now logs in with its key", s.cmd("ansible all -m ping"), /ansible1\.lab\.yellowtail\.tech \| SUCCESS/);
 says("   and can become root", s.cmd("ansible all -b -a whoami"), /rc=0 >>\nroot/);

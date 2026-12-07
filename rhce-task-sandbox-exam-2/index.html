@@ -6,7 +6,7 @@
 <title>EX294 Task Sandbox Exam 2 — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of practice exam 2, in a simulated control-node terminal with ad hoc commands, SSH keys and roles: open any task, work it at your own pace, and move between tasks freely. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-nNlIndWenDSh2TbCdTIXMaEb/xhPZgDJEqd77dUjtbo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-VVC1QFIQRYojiUFGNSN0T9FpUK6/m4sTxNeF9KQMIxo='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -579,7 +579,8 @@ function whenEval(expr, host, sim){
   s = s.replace(new RegExp("\\(\\s*" + IT + "\\s*\\|\\s*string\\s*\\)\\s*(?:\\|\\s*first|\\[0\\])\\s*(==|!=)\\s*['\"](\\w)['\"]", "g"), (m, a, b, op, ch) => put(op === "!=", "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*\\|\\s*string\\s*(?:\\|\\s*first|\\[0\\])\\s*(==|!=)\\s*['\"](\\w)['\"]", "g"), (m, a, b, op, ch) => put(op === "!=", "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\(\\s*" + IT + "\\s*\\|\\s*string\\s*\\)\\s*(?:is\\s+(not\\s+)?(?:match|search)\\(\\s*" + QC + "\\s*\\)|\\.startswith\\(\\s*" + QC + "\\s*\\))", "g"), (m, a, b, n, c1, c2) => put(!!n, "S", { k: a || b, v: c1 || c2 }));
-  s = s.replace(new RegExp("\\b" + IT + "\\s*\\|\\s*string\\s*(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
+  // the match and search tests turn the value into text themselves, so "| string" is optional
+  s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*string\\s*)?(?:is\\s+(not\\s+)?(?:match|search)|\\|\\s*regex_search)\\(\\s*" + QC + "\\s*\\)", "g"), (m, a, b, n, ch) => put(!!n, "S", { k: a || b, v: ch }));
   s = s.replace(new RegExp("\\b" + IT + "\\s*(?:\\|\\s*int\\s*)?(<=|>=|<|>|==|!=)\\s*(\\d+)\\b", "g"), (m, a, b, op, n) => put(false, "N", { k: a || b, op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_memtotal_mb|ansible_facts(?:\.memtotal_mb|\[['"]memtotal_mb['"]\]))\s*(?:\|\s*int\s*)?(<=|>=|<|>|==|!=)\s*(\d+)\b/g, (m, op, n) => put(false, "M", { op: op, n: parseFloat(n) }));
   s = s.replace(/(?:ansible_os_family|ansible_facts(?:\.os_family|\[['"]os_family['"]\]))\s*(==|!=)\s*['"](\w+)['"]/g, (m, op, v) => put(op === "!=", "F", v));
@@ -836,7 +837,7 @@ const RUN = pb => ({ sh: "ansible-playbook " + pb });
 function roleTasks(c, R){ return flat(D(c, R + "tasks/main.yml"), { whens: [], become: false, rescue: false, play: {}, sec: "tasks" }, []); }
 function optYaml(c, rel){ const t = c.text(P(rel)); if (t === null || !t.trim()) return { ok: true, doc: null }; return c.y(P(rel)); }
 function roleShape(R){ return { msg: "Every YAML file in the role parses, and tasks/main.yml is a list of tasks that each call exactly one module", fn: c => { const d = D(c, R + "tasks/main.yml"); return taskShapeOk(d) && d.length > 0 && ["vars/main.yml", "handlers/main.yml", "defaults/main.yml", "meta/main.yml"].every(f => optYaml(c, R + f).ok); } }; }
-function rolePkgs(c, R){ let out = []; roleTasks(c, R).forEach(x => { const a = mod(x.t, ["yum", "dnf", "package"]); if (a && !/absent/.test(String(a.state))) out = out.concat(resolveList(a.name, x.t, {})); }); return out; }
+function rolePkgs(c, R){ let out = []; roleTasks(c, R).forEach(x => { const a = mod(x.t, ["yum", "dnf", "package"]); if (a && !/absent/.test(String(a.state))) out = out.concat(resolveList(a.name, x.t, {}).map(n => String(n).replace(/\.(x86_64|noarch|aarch64|i686)$/, ""))); }); return out; }
 function roleSvc(c, R, names){ return roleTasks(c, R).some(x => { const a = mod(x.t, ["service", "systemd", "systemd_service"]); return a && names.indexOf(String(a.name).replace(/\.service$/, "")) >= 0 && a.state === "started" && truthy(a.enabled); }); }
 function rolePorts(c, R){ let out = []; roleTasks(c, R).forEach(x => { const a = mod(x.t, ["firewalld"]); if (!a || a.state !== "enabled" || !truthy(a.permanent)) return; [a.port, a.service].forEach(v => { if (v !== undefined) out = out.concat(resolveList(v, x.t, {})); }); }); return out; }
 function roleTemplate(c, R, src, dest){ return roleTasks(c, R).filter(x => { const a = mod(x.t, ["template"]); return a && (a.src === src || a.src === "templates/" + src) && a.dest === dest; }); }
@@ -886,17 +887,30 @@ ansible4.lab.yellowtail.tech
   spec: `<ul><li>Generate an SSH keypair on the control node as the <code>automation</code> user. You can perform this step manually.</li><li>After generating the SSH keypair, switch to the <code>root</code> user. Write and execute the script as <code>root</code>.</li><li>Write a script <code>/home/automation/plays/adhoc</code> that uses Ansible ad hoc commands to achieve the following:<ul><li>User <code>automation</code> is created on all inventory hosts (not the control node)</li><li>The SSH key you generated is copied to all inventory hosts for the <code>automation</code> user and stored in <code>/home/automation/.ssh/authorized_keys</code></li><li>The <code>automation</code> user is allowed to elevate privileges on all inventory hosts without having to provide a password</li></ul></li><li>After running the adhoc script, you should be able to SSH into all inventory hosts using the <code>automation</code> user without a password, as well as run all privileged commands</li></ul>`,
   checks: [
     { msg: "The automation user has an SSH key pair on the control node", fn: c => { const u = c.env.user; c.env.user = USER; try { return localKeys(c.env, USER).length > 0; } finally { c.env.user = u; } } },
-    { msg: "/home/automation/plays/adhoc exists and every command in it is an Ansible ad hoc command", fn: c => { const ls = (c.text(P("adhoc")) || "").replace(/\\\n/g, " ").split("\n").map(l => l.trim()).filter(l => l && l[0] !== "#"); return ls.length > 0 && ls.every(l => /^ansible\s/.test(l)); } },
+    { msg: "/home/automation/plays/adhoc exists and every command in it is an Ansible ad hoc command", fn: c => { const ls = (c.text(P("adhoc")) || "").replace(/\\\n/g, " ").split("\n").map(l => l.trim()).filter(l => l && l[0] !== "#" && !/^[A-Za-z_]\w*=\S*$/.test(l) && !/^[A-Za-z_]\w*=("[^"]*"|'[^']*')$/.test(l)); return ls.length > 0 && ls.every(l => /^ansible\s/.test(l)); } },
     { msg: "The script has been run as root, and the version that ran is the version now on disk", fn: c => { const r = c.env.runs[P("adhoc")]; return !!r && r.ok && r.user === "root" && r.h === hashText(c.text(P("adhoc"))); } },
     { msg: "The automation user exists on every inventory host", fn: c => HOSTS.every(h => !!nodeOf(c.env, h).users.automation) },
     { msg: "The key is in automation's authorized_keys on every inventory host", fn: c => { const ks = localKeys(c.env, USER); return HOSTS.every(h => (nodeOf(c.env, h).keys.automation || []).some(k => ks.indexOf(k) >= 0)); } },
     { msg: "automation can elevate privileges without a password on every inventory host", fn: c => HOSTS.every(h => canSudo(c.env, h, USER)) }
   ],
   steps: [{ sh: "ssh-keygen", input: ["", "", ""], note: "press Enter three times: the default file, and an empty passphrase twice" }, { sh: "exit" }, { sh: "cd /home/automation/plays" }, { vim: "adhoc", text: `#!/bin/bash
-ansible all -u root -k -m ansible.builtin.user -a "name=automation"
-ansible all -u root -k -m ansible.posix.authorized_key -a "user=automation key='{{ lookup('file', '/home/automation/.ssh/id_rsa.pub') }}'"
-ansible all -u root -k -m ansible.builtin.copy -a "content='automation ALL=(ALL) NOPASSWD: ALL\\n' dest=/etc/sudoers.d/automation mode=0440"
-` }, { sh: "chmod +x adhoc" }, { sh: "./adhoc", input: ["rootpw", "rootpw", "rootpw"], note: "the root password of the managed nodes, once for each of the three commands" }, { sh: "su - automation" }, { sh: "cd plays" }, { sh: "ansible all -m ping" }, { sh: "ansible all -b -a whoami" }] },
+
+USER="automation"
+SSH_KEY="/home/automation/.ssh/id_rsa.pub"
+INVENTORY="/home/automation/plays/inventory"
+
+# Create automation user on all inventory hosts
+ansible all -i $INVENTORY -u root -k -m user -a "name=$USER state=present comment='Automation User'" -b
+
+#Create the .ssh directory for the user and set the correct permissions
+ansible all -i $INVENTORY -u root -k -m file -a "state=directory path=/home/$USER/.ssh mode='0700' owner=$USER group=$USER" -b
+
+#Copy ssh key to all inventory hosts in the automation user .ssh directory
+ansible all -i $INVENTORY -u root -k -m copy -a "src=$SSH_KEY dest=/home/$USER/.ssh/authorized_keys mode='0600' owner=$USER group=$USER" -b
+
+#Allow the automation to elevate privileges without a password
+ansible all -i $INVENTORY -u root -k -m lineinfile -a "line='$USER ALL=(ALL) NOPASSWD: ALL' path=/etc/sudoers.d/$USER create=yes mode=0440" -b
+` }, { sh: "chmod +x adhoc" }, { sh: "./adhoc", input: ["rootpw", "rootpw", "rootpw", "rootpw"], note: "the root password of the managed nodes, once for each of the four commands" }, { sh: "su - automation" }, { sh: "cd plays" }, { sh: "ansible all -m ping" }, { sh: "ansible all -b -a whoami" }] },
 
 { id: "Q3", title: "File Content",
   files: [{ path: P("motd.yml"), lang: "yaml" }],
@@ -914,27 +928,33 @@ ansible all -u root -k -m ansible.builtin.copy -a "content='automation ALL=(ALL)
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ vim: "motd.yml", text: `---
-- name: Set the message of the day
+- name: create message of the day
   hosts: all
   become: true
   tasks:
-    - name: Set /etc/motd on the proxy hosts
-      ansible.builtin.copy:
-        content: "Welcome to HAProxy server\\n"
-        dest: /etc/motd
-      when: inventory_hostname in groups['proxy']
 
-    - name: Set /etc/motd on the web servers
-      ansible.builtin.copy:
-        content: "Welcome to Apache server\\n"
-        dest: /etc/motd
-      when: inventory_hostname in groups['webservers']
+  - name: create motd file on hosts
+    ansible.builtin.file:
+      path: /etc/motd
+      state: touch
 
-    - name: Set /etc/motd on the database hosts
-      ansible.builtin.copy:
-        content: "Welcome to MySQL server\\n"
-        dest: /etc/motd
-      when: inventory_hostname in groups['database']
+  - name: create motd file all hosts in groups
+    ansible.builtin.copy:
+      dest: '/etc/motd'
+      content: "Welcome to HAProxy server"
+    when: inventory_hostname in groups['proxy']
+
+  - name: create motd file all hosts in groups
+    ansible.builtin.copy:
+      dest: '/etc/motd'
+      content: "Welcome to Apache server"
+    when: inventory_hostname in groups['webservers']
+
+  - name: create motd file all hosts in groups
+    ansible.builtin.copy:
+      dest: '/etc/motd'
+      content: "Welcome to MySQL server"
+    when: inventory_hostname in groups['database']
 ` }, { sh: "ansible-playbook motd.yml --syntax-check" }, RUN("motd.yml")] },
 
 { id: "Q4", title: "Configure SSH Server",
@@ -950,26 +970,36 @@ ansible all -u root -k -m ansible.builtin.copy -a "content='automation ALL=(ALL)
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ vim: "sshd.yml", text: `---
-- name: Configure the SSH server
+- name: Configure SSHD daemon
   hosts: all
   become: true
+  gather_facts: no
   tasks:
-    - name: Set the sshd options
+
+    - name: set banner to /etc/motd
       ansible.builtin.lineinfile:
         path: /etc/ssh/sshd_config
-        regexp: "^#?{{ item.key }} "
-        line: "{{ item.key }} {{ item.value }}"
-      loop:
-        - key: Banner
-          value: /etc/motd
-        - key: X11Forwarding
-          value: "no"
-        - key: MaxAuthTries
-          value: "3"
-      notify: Restart sshd
+        regexp: '^#Banner none'
+        line: 'Banner /etc/motd'
+      notify: restart sshd service
+
+    - name: set X11Forwarding
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#X11Forwarding no'
+        line: 'X11Forwarding no'
+      notify: restart sshd service
+
+    - name: set MaxAuthTries
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#MaxAuthTries 6'
+        line: 'MaxAuthTries 3'
+      notify: restart sshd service
+
 
   handlers:
-    - name: Restart sshd
+    - name: restart sshd service
       ansible.builtin.service:
         name: sshd
         state: restarted
@@ -1015,7 +1045,7 @@ users:
       { msg: "The playbook loads the vault file", fn: c => vf(c, "secret.yml") },
       { msg: "Users whose ID starts with 1 are created on the web servers only, and users whose ID starts with 2 on the database hosts only", fn: c => split(c, "user") },
       { msg: "Every account is a member of the supplementary group wheel and has /bin/bash as its shell", fn: c => ut(c).length > 0 && ut(c).every(x => { const a = mod(x.t, ["user"]); return resolveList(a.groups, x.t, {}).indexOf("wheel") >= 0 && a.shell === "/bin/bash"; }) },
-      { msg: "Every account gets the password from user_password, hashed as SHA512", fn: c => ut(c).length > 0 && ut(c).every(x => /user_password\s*\|\s*password_hash\(\s*['"]sha512['"]/.test(String(mod(x.t, ["user"]).password))) },
+      { msg: "Every account gets its password from the vault, hashed as SHA512 (user_password; database_password, which holds the same value, is accepted too)", fn: c => ut(c).length > 0 && ut(c).every(x => /\b(user|database)_password\s*\|\s*password_hash\(\s*['"]sha512['"]/.test(String(mod(x.t, ["user"]).password))) },
       { msg: "The SSH key from task 2 is uploaded for each user on its own servers", fn: c => split(c, "authorized_key") && allTasks(D(c, pb)).filter(x => mod(x.t, ["authorized_key"])).every(x => /id_\w+\.pub/.test(String(mod(x.t, ["authorized_key"]).key))) },
       ckRoot(pb),
       { msg: "users.yml has been run to completion with --vault-password-file, and the version that ran is the version now on disk", fn: c => { const r = runOf(c, pb); return !!r && r.ok && r.vault === "file"; } }
@@ -1032,55 +1062,45 @@ users:
   - username: patrick
     uid: 2202
 ` }, { vim: "users.yml", text: `---
-- name: Create the users of the web servers
-  hosts: webservers
-  become: true
+- name: Create users
+  hosts: all
   vars_files:
     - secret.yml
     - vars/user_list.yml
+  become: true
   tasks:
-    - name: Create the users whose user ID starts with 1
+
+    - name: create users whose User ID starts with 1 on webservers host group
+      ansible.builtin.user:
+        name: "{{ item.username }}"
+        uid: "{{ item.uid }}"
+        groups: wheel
+        append: true
+        password: "{{ user_password | password_hash('sha512') }}"
+        shell: /bin/bash
+        state: present
+      loop: "{{ users }}"
+      when: item.uid is match("^1") and inventory_hostname in groups['webservers']
+
+    - name: create users whose user id starts with 2 on database host group
       ansible.builtin.user:
         name: "{{ item.username }}"
         uid: "{{ item.uid }}"
         groups: wheel
         append: true
         shell: /bin/bash
-        password: "{{ user_password | password_hash('sha512') }}"
+        password: "{{ database_password | password_hash('sha512') }}"
+        state: present
       loop: "{{ users }}"
-      when: item.uid | string | first == '1'
+      when: item.uid is match('^2') and inventory_hostname in groups['database']
 
-    - name: Upload the SSH key for those users
+    - name: upload ssh key to users
       ansible.posix.authorized_key:
         user: "{{ item.username }}"
+        state: present
         key: "{{ lookup('file', '/home/automation/.ssh/id_rsa.pub') }}"
       loop: "{{ users }}"
-      when: item.uid | string | first == '1'
-
-- name: Create the users of the database hosts
-  hosts: database
-  become: true
-  vars_files:
-    - secret.yml
-    - vars/user_list.yml
-  tasks:
-    - name: Create the users whose user ID starts with 2
-      ansible.builtin.user:
-        name: "{{ item.username }}"
-        uid: "{{ item.uid }}"
-        groups: wheel
-        append: true
-        shell: /bin/bash
-        password: "{{ user_password | password_hash('sha512') }}"
-      loop: "{{ users }}"
-      when: item.uid | string | first == '2'
-
-    - name: Upload the SSH key for those users
-      ansible.posix.authorized_key:
-        user: "{{ item.username }}"
-        key: "{{ lookup('file', '/home/automation/.ssh/id_rsa.pub') }}"
-      loop: "{{ users }}"
-      when: item.uid | string | first == '2'
+      when: (item.uid is match('^1') and inventory_hostname in groups['webservers']) or (item.uid is match('^2') and inventory_hostname in groups['database'])
 ` }, { sh: "ansible-playbook users.yml --vault-password-file vault_key" }] },
 
 { id: "Q7", title: "Scheduled Tasks",
@@ -1097,16 +1117,19 @@ users:
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ vim: "regular_tasks.yml", text: `---
-- name: Schedule a recurring job
+- name: create cron task
   hosts: proxy
   become: true
   tasks:
-    - name: Append the date to /var/log/time.log every hour
+
+    - name: create cron job for root
       ansible.builtin.cron:
-        name: datelog
-        user: root
+        user: "root"
+        state: present
+        name: "date job"
         minute: "0"
-        job: date >> /var/log/time.log
+        hour: "*"
+        job: "date >> /var/log/time.log"
 ` }, RUN("regular_tasks.yml")] },
 
 { id: "Q8", title: "Software Repositories",
@@ -1124,18 +1147,32 @@ users:
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ vim: "repository.yml", text: `---
-- name: Configure the MySQL repository
+- name: create software repository
   hosts: database
-  become: true
+  become: yes
   tasks:
-    - name: Add the MySQL 8.0 repository
+
+    - name: download rpm key
+      ansible.builtin.rpm_key:
+        key: "https://repo.mysql.com/RPM-GPG-KEY-mysql-2023"
+        state: present
+          #validate_certs: yes
+
+    - name: create software repository
       ansible.builtin.yum_repository:
-        name: mysql80-community
-        description: MySQL 8.0 YUM Repo
+        name: "mysql80-community"
+        description: "MySQL 8.0 YUM Repo"
         baseurl: http://repo.mysql.com/yum/mysql-8.0-community/el/9/x86_64/
-        gpgkey: https://repo.mysql.com/RPM-GPG-KEY-mysql-2023
-        gpgcheck: true
-        enabled: true
+        gpgcheck: yes
+        enabled: yes
+        gpgkey: "https://repo.mysql.com/RPM-GPG-KEY-mysql-2023"
+
+
+    - name: clear YUM cache
+      ansible.builtin.yum:
+        name: "*"
+        state: latest
+        update_cache: yes
 ` }, RUN("repository.yml")] },
 
 { id: "Q9", title: "Create and Work with Roles — MySQL",
@@ -1170,65 +1207,84 @@ pid-file=/var/run/mysqld/mysqld.pid</pre></li></ul></li><li>Create a playbook <c
       ckRoot(pb), ckRun(pb)];
   })(),
   steps: [{ sh: "mkdir -p roles" }, { sh: "ansible-galaxy role init --init-path roles sample-mysql" }, { vim: "roles/sample-mysql/tasks/main.yml", text: `---
-- name: Create primary partition 1 on /dev/sdb
+- name: create a primary partition
   community.general.parted:
     device: /dev/sdb
     number: 1
-    part_type: primary
-    part_end: 800MB
     state: present
+    part_end: 800MB
 
-- name: Create the volume group
+- name: create a LVM volume group
   community.general.lvg:
-    vg: vg_database
+    vg: "vg_database"
     pvs: /dev/sdb1
 
-- name: Create the logical volume
+
+- name: create a logical volume that uses the primary partition
   community.general.lvol:
-    vg: vg_database
-    lv: lv_mysql
-    size: 512m
+    vg: "vg_database"
+    lv: "lv_mysql"
+    size: 512
 
-- name: Create the XFS filesystem
+- name: create an xfs filesystem on the logical volume
   community.general.filesystem:
+    dev: /dev/mapper/vg_database-lv_mysql
     fstype: xfs
-    dev: /dev/vg_database/lv_mysql
-
-- name: Mount the logical volume permanently
-  ansible.posix.mount:
-    path: /mnt/mysql_backups
-    src: /dev/vg_database/lv_mysql
-    fstype: xfs
-    state: mounted
-
-- name: Install the MySQL server
-  ansible.builtin.dnf:
-    name: mysql-community-server
     state: present
 
-- name: Allow MySQL through the firewall
+- name: create mountpoint
+  ansible.builtin.file:
+    path: /mnt/mysql_backups
+    state: directory
+
+- name: permanently mount lv_mysql to /mnt/mysql_backups
+  ansible.posix.mount:
+    path: /mnt/mysql_backups
+    state: mounted
+    fstype: xfs
+    src: /dev/mapper/vg_database-lv_mysql
+
+- name: install mysql-community-server package
+  ansible.builtin.dnf:
+    name: mysql-community-server.x86_64
+    state: present
+
+- name: allow incoming traffic from port 3306/tcp
   ansible.posix.firewalld:
     port: 3306/tcp
+    state: enabled
     permanent: true
     immediate: true
-    state: enabled
+  notify: reload_firewall
 
-- name: Generate the MySQL configuration file
-  ansible.builtin.template:
-    src: my.cnf.j2
-    dest: /etc/my.cnf
-  notify: Restart mysqld
+- name: Set MySQL root password
+  community.mysql.mysql_user:
+    name: root
+    password: "{{ database_password }}"
+    login_unix_socket: /var/lib/mysql/mysql.sock
+    state: present
+    priv: '*.*:ALL,GRANT'
+  when: database_password is defined
+  ignore_errors: yes
 
-- name: Start and enable the MySQL server
+- name: start and enable mysql
   ansible.builtin.service:
     name: mysqld
     state: started
-    enabled: true
+    enabled: yes
+
+- name: configure mysql with custom my.cnf
+  ansible.builtin.template:
+    src: my.cnf.j2
+    dest: /etc/my.cnf
+    owner: mysql
+    group: mysql
+    mode: '0644'
 ` }, { vim: "roles/sample-mysql/handlers/main.yml", text: `---
-- name: Restart mysqld
+- name: reload_firewall
   ansible.builtin.service:
-    name: mysqld
-    state: restarted
+    name: firewalld
+    state: reloaded
 ` }, { vim: "roles/sample-mysql/templates/my.cnf.j2", text: `[mysqld]
 bind_address = {{ ansible_default_ipv4.address }}
 skip_name_resolve
@@ -1650,6 +1706,10 @@ Object.keys(COLL_TARS).concat(Object.keys(ROLE_TARS)).forEach(f => { REMOTE[URL_
 const BASE_GROUPS = ["root", "wheel", "users", "adm", "sys", "daemon", "apache", "nobody"];
 function nodeOf(env, h){ const s = shortHost(h); if (!env.nodes[s]) env.nodes[s] = { groups: [], lvs: {}, users: {}, keys: {}, sudo: {}, dirs: {}, files: {}, parts: {}, vgs: {}, repos: {}, pkgs: {} }; return env.nodes[s]; }
 function knownHost(h){ return RESOLVES(String(h)); }
+// What `ls -ld` prints for paths the file module has made on a managed node.
+function modeStr(m, kind){ const s = String(m === undefined || m === null ? "" : m).trim(); if (!/^[0-7]{3,4}$/.test(s)) return kind + "rwxr-xr-x"; const d = s.length === 4 ? s : "0" + s, sp = +d[0]; const tri = (b, on, ch) => (b & 4 ? "r" : "-") + (b & 2 ? "w" : "-") + (on ? (b & 1 ? ch : ch.toUpperCase()) : (b & 1 ? "x" : "-")); return kind + tri(+d[1], sp & 4, "s") + tri(+d[2], sp & 2, "s") + tri(+d[3], sp & 1, "t"); }
+function lsStamp(){ const d = new Date(), M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], p = n => (n < 10 ? "0" : "") + n; return M[d.getMonth()] + " " + (d.getDate() < 10 ? " " : "") + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+function lsLd(node, paths){ const meta = node.meta || {}, lines = [], miss = []; paths.forEach(p => { const m = meta[p]; if (m && m.k === "l") lines.push("lrwxrwxrwx. 1 root root " + String(m.src).length + " " + lsStamp() + " " + p + " -> " + m.src); else if (node.dirs[p] || (m && m.k === "d")) lines.push(modeStr(m && m.mode, "d") + ". 2 " + ((m && m.owner) || "root") + " " + ((m && m.group) || "root") + " " + (Object.keys(node.files).some(f => f.indexOf(p + "/") === 0) ? 24 : 6) + " " + lsStamp() + " " + p); else miss.push(p); }); return { lines: lines, miss: miss }; }
 
 // --- configuration, inventory, collections, roles ------------------------------------
 function findCfg(env, cwd){
@@ -1936,7 +1996,7 @@ function modOutcome(X, fq, short, args, h, become){
   }
   if (short === "yum_repository" && live) { if (absent) delete node.repos[String(A("name"))]; else node.repos[String(A("name"))] = { description: args.description, baseurl: args.baseurl, gpgcheck: args.gpgcheck, gpgkey: args.gpgkey, enabled: args.enabled }; }
   if (["dnf", "yum", "package"].indexOf(short) >= 0 && !/^(absent|removed)$/.test(String(args.state))) {
-    const names = resolveList(args.name !== undefined ? args.name : args.pkg, t, lvars).map(n => rendItem(n, item)).filter(n => !/{{/.test(n));
+    const names = resolveList(args.name !== undefined ? args.name : args.pkg, t, lvars).map(n => rendItem(n, item)).filter(n => !/{{/.test(n)).map(n => String(n).replace(/\.(x86_64|noarch|aarch64|i686)$/, ""));
     // A node installs nothing until the base repositories of the lab are defined on it.
     const miss = names.filter(n => n !== "*" && ((PKG_REPO[n] && !node.repos[PKG_REPO[n]]) || !BASE_REPOS.every(r => node.repos[r])));
     if (miss.length) return { f: "{\"changed\": false, \"failures\": [\"No package " + miss[0] + " available.\"], \"msg\": \"Failed to install some of the specified packages\", \"rc\": 1, \"results\": []}" };
@@ -1966,7 +2026,7 @@ function modOutcome(X, fq, short, args, h, become){
       }
     }
   }
-  if (short === "file" && typeof tgt === "string" && live) { if (args.state === "directory") node.dirs[tgt] = 1; else if (absent) { delete node.dirs[tgt]; delete node.files[tgt]; } else if (args.state === "touch") node.files[tgt] = 1; }
+  if (short === "file" && typeof tgt === "string" && live) { if (args.state === "directory") { node.dirs[tgt] = 1; node.meta = node.meta || {}; node.meta[tgt] = { k: "d", mode: args.mode, owner: args.owner, group: args.group }; } else if (absent) { delete node.dirs[tgt]; delete node.files[tgt]; if (node.meta) delete node.meta[tgt]; } else if (args.state === "touch") node.files[tgt] = 1; else if (args.state === "link" && args.src !== undefined) { node.meta = node.meta || {}; node.meta[tgt] = { k: "l", src: String(args.src) }; } }
   if (short === "template" && args.src !== undefined) {
     const f = X.lookupFile(args.src, "templates", X.role); if (f.err) return { f: fmsg(f.err) };
     if (f.path) { const jp = jinjaProblem(env.fs[f.path].x); if (jp) return { f: fmsg("AnsibleError: template error while templating string: " + jp) }; }
@@ -2457,6 +2517,7 @@ function makeShell(env, io){
             else if (c === "hostname") o = FQDN_OF(shortHost(h));
             else if (c === "id") o = who === "root" ? "uid=0(root) gid=0(root) groups=0(root) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023" : "uid=1001(" + who + ") gid=1001(" + who + ") groups=1001(" + who + ")" + (((node.users[who] || {}).groups || []).map((g, i) => "," + (g === "wheel" ? 10 : 1100 + i) + "(" + g + ")").join(""));
             else if (c === "sudo -l" || c === "sudo -n true" || c === "sudo whoami") { if (!canSudo(env, h, ruser)) { ok = false; out(h + " | FAILED | rc=1 >>\nsudo: a password is requirednon-zero return code"); return; } o = c === "sudo whoami" ? "root" : (c === "sudo -l" ? "User " + ruser + " may run the following commands on " + shortHost(h) + ":\n    (ALL) NOPASSWD: ALL" : ""); }
+            else if (/^ls\s+-(ld|dl)\s+\S/.test(c)) { const r = lsLd(node, c.split(/\s+/).slice(2)); if (r.miss.length) { ok = false; out(h + " | FAILED | rc=2 >>\n" + r.lines.concat(r.miss.map(p => "ls: cannot access '" + p + "': No such file or directory")).join("\n") + "non-zero return code"); return; } o = r.lines.join("\n"); }
             else unsim = c;
             out(h + " | CHANGED | rc=0 >>" + (o ? "\n" + o : ""));
             return;
@@ -2474,7 +2535,7 @@ function makeShell(env, io){
           out(h + " | " + (r.s === "changed" ? "CHANGED" : "SUCCESS") + " => {\n    \"ansible_facts\": {\n        \"discovered_interpreter_python\": \"/usr/bin/python3\"\n    },\n    \"changed\": " + (r.s === "changed") + "\n}");
         });
         if (unsim === "setup") SIM("only the facts these tasks use are simulated; a real node reports several hundred");
-        else if (unsim) SIM("the output of '" + unsim + "' on a managed node is not simulated. Simulated there: whoami, id, hostname, sudo -l.");
+        else if (unsim) SIM("the output of '" + unsim + "' on a managed node is not simulated. Simulated there: whoami, id, hostname, sudo -l, ls -ld.");
         cb(ok);
       };
       const becomePw = pw => { if (f.o["-K"] || f.o["--ask-become-pass"]) ask("BECOME password" + (pw !== null ? "[defaults to SSH password]" : "") + ": ", true, () => run(pw)); else run(pw); };
@@ -2841,10 +2902,28 @@ function makeShell(env, io){
     if (scriptDepth > 3) { out("bash: " + arg + ": too many levels of scripts"); return cb(false); }
     const text = n.v !== undefined ? vaultText(n) : String(n.x);
     const lines = text.replace(/\\\n/g, " ").split("\n").map(l => l.trim()).filter(l => l && l[0] !== "#");
+    const sv = {};
     let allOk = true, i = 0; scriptDepth++;
     const fin = () => { scriptDepth--; env.runs[abs] = { h: hashText(text), ok: allOk && lines.length > 0, user: env.user, at: Date.now() }; cb(allOk); };
-    const next = () => { if (i >= lines.length || /^exit\b/.test(lines[i])) return fin(); execLine(lines[i++], ok => { if (!ok) allOk = false; next(); }); };
+    // A script's own variables: NAME=value lines, then $NAME or ${NAME} in the lines after them.
+    const next = () => {
+      if (i >= lines.length || /^exit\b/.test(lines[i])) return fin();
+      const ln = lines[i++], as = ln.match(/^([A-Za-z_]\w*)=("[^"]*"|'[^']*'|\S*)$/);
+      if (as) { const v = as[2]; sv[as[1]] = v[0] === "'" ? v.slice(1, -1) : shExpand(v.replace(/^"|"$/g, ""), sv); return next(); }
+      execLine(shExpand(ln, sv), ok => { if (!ok) allOk = false; next(); });
+    };
     next();
+  }
+  // As bash does it: no expansion between single quotes, unless they sit inside double quotes.
+  function shExpand(s, vars){
+    let o = "", q = null; s = String(s);
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q === null && (c === "'" || c === '"')) q = c; else if (q === c) q = null;
+      if (c === "$" && q !== "'") { const m = s.slice(i).match(/^\$(?:\{(\w+)\}|([A-Za-z_]\w*))/), k = m && (m[1] || m[2]); if (m && Object.prototype.hasOwnProperty.call(vars, k)) { o += vars[k]; i += m[0].length - 1; continue; } }
+      o += c;
+    }
+    return o;
   }
   CMDS.bash = (tk, cb) => { const p = tk.slice(1).filter(x => x[0] !== "-")[0]; if (!p) { SIM("a nested shell is not simulated; give a script: " + tk[0] + " FILE"); return cb(false); } runScript(p, false, cb); };
   CMDS.sh = CMDS.bash; CMDS.source = CMDS.bash;
