@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Tuesday, December 8, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 8, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Tuesday, December 8, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Azure Front Door Outage</h2>
+        
+            
+            <p>Here's an outage that had nothing to do with an attacker at all — Microsoft's own cloud broke itself. On October 29, 2025, Azure Front Door, the edge and content-delivery service that sits in front of a huge share of Microsoft's own products and thousands of customer sites, went down worldwide for close to eight and a half hours.</p>
+<p>Here's how it actually happened. Azure Front Door runs in two layers: a control plane, where configuration changes get written, and a data plane, the actual edge servers routing live traffic. Starting around 3:45 p.m. UTC, ordinary customer configuration changes — individually valid, non-malicious — went out through the control plane. According to Microsoft's own incident summary, those changes produced configuration metadata the data plane couldn't correctly handle. That combination exposed a latent bug already sitting in the data-plane software, and it crashed an asynchronous processing task on edge nodes across the fleet — the same crash also broke Front Door's internal DNS resolution. Because that broken state looked stable for a few minutes before anyone caught it, it got saved as the &quot;last known good&quot; snapshot, so the system kept treating a broken configuration as the one worth propagating.</p>
+<p>I want to flag something here, because reporting genuinely differs on the mechanics. Some secondary writeups describe this as a single &quot;inadvertent tenant configuration change&quot; that slipped past deployment safeguards. Microsoft's own incident language instead describes multiple valid customer changes interacting with a pre-existing data-plane bug. Both framings point to the same root cause — a missing validation gate — but if you're asked about this one in an interview, say the record is mixed rather than picking whichever version sounds cleanest.</p>
+<p>Now, what actually contained it, because this is the senior-level detail. About an hour and forty-five minutes in, Microsoft blocked any further configuration changes to Front Door — a change freeze that stopped the bad state from getting worse while engineers worked. About ten minutes after that, they began rolling back to a prior, validated configuration instead of trying to patch forward under pressure, and a corrected configuration started deploying globally within the hour. Full restoration for every customer was confirmed at 12:05 a.m. UTC the next day. That rollback capability — a known-good state engineers could actually trust and return to — is what turned a fleet-wide crash into an eight-hour outage instead of a multi-day rebuild.</p>
+<p>So what should a senior engineer change about how they work? Treat every configuration push the way you'd treat a code deployment, not an exception to one: canary it on a small slice of the fleet first, validate the result against the running software and not just its syntax, and keep a verified last-known-good state that rolls back automatically rather than manually. In a RHEL and Podman lab, that means building a staged rollout — one node first, a validation gate, then the rest of the fleet — instead of pushing a configuration change to every node at once.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date / Time (UTC)</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oct 9, 2025</td>
+<td>An earlier, separate Azure Front Door incident occurs, later attributed to erroneous metadata propagating through the system; Microsoft later groups it with the Oct 29 event in a joint resiliency review</td>
+</tr>
+<tr>
+<td>Oct 29, 2025, ~15:45</td>
+<td>Customer configuration changes deploy through Front Door's control plane; the resulting metadata exposes a latent bug in the data plane, crashing an asynchronous processing task and Front Door's internal DNS resolution across edge nodes</td>
+</tr>
+<tr>
+<td>Oct 29, 2025, ~16:15</td>
+<td>Microsoft's monitoring flags the disruption and engineers begin investigating; Microsoft 365, the Azure Portal, Microsoft Entra ID sign-in flows, Xbox services, and many third-party sites fronted by Front Door are affected</td>
+</tr>
+<tr>
+<td>Oct 29, 2025, ~17:30</td>
+<td>Microsoft blocks all further customer configuration changes to Front Door (a change freeze) to stop the bad state from compounding</td>
+</tr>
+<tr>
+<td>Oct 29, 2025, ~17:40</td>
+<td>Engineers begin rolling back to a prior validated configuration rather than patching forward</td>
+</tr>
+<tr>
+<td>Oct 29, 2025, ~18:30</td>
+<td>A corrected configuration begins deploying globally across the Front Door fleet</td>
+</tr>
+<tr>
+<td>Oct 30, 2025, 00:05</td>
+<td>Microsoft declares the incident fully mitigated for all customers</td>
+</tr>
+<tr>
+<td>Dec 19, 2025</td>
+<td>Microsoft's Azure Networking team publishes the first post in a multi-part resiliency series on Tech Community, covering both the Oct 9 and Oct 29 incidents and describing new pre-production validation (&quot;Food Taster&quot;) and phased configuration-rollout safeguards</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: secondary sources vary on the precise start time (15:41–16:00 UTC range) and on root-cause phrasing (a single &quot;inadvertent tenant configuration change&quot; vs. Microsoft's own description of multiple valid changes interacting with a latent data-plane bug). This script uses the 15:45 UTC figure and Microsoft's own two-part framing, and flags the discrepancy rather than resolving it to one clean story.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>No staged or canary validation gate existed to test a configuration change against the running data-plane software before it propagated fleet-wide</td>
+<td>CM-3 — Configuration Change Control</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The data-plane service could not safely reject or isolate configuration metadata it could not process, and crashed instead of failing closed</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The crashed, invalid state was captured and retained as the &quot;last known good&quot; snapshot before the fault was detected, briefly making the recovery baseline itself untrustworthy</td>
+<td>CP-9 — System Backup</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Roughly an hour and forty-five minutes passed between first impact and the change freeze that stopped further configuration pushes</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A single edge/CDN control plane sat in front of unrelated Microsoft products (365, Entra ID, Xbox) and third-party customer sites with no segmentation limiting how far one data-plane fault could reach</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Two things kept an eight-and-a-half-hour global incident from being worse. First, the change freeze: blocking all further configuration pushes to Front Door stopped engineers' own ongoing changes, or any other tenant's, from compounding the broken state while the team worked the problem — a deliberate &quot;stop digging&quot; move. Second, and more important for an interview, the rollback itself: because Microsoft kept a configuration state from before the fault that it could trust and redeploy, recovery meant restoring a known-good snapshot rather than reverse-engineering a fix under fire. Naming that distinction — detection stopped the bleeding, but a trustworthy backup state is what actually ended the incident — is what separates a surface-level retelling from one that signals real operations experience.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://azure.status.microsoft/en-us/status/history" target="_blank" rel="noopener noreferrer">Azure Status History — Post Incident Review, tracking ID YKYN-BWZ, Azure Front Door Service Disruption, October 29–30, 2025</a> (primary)</li>
+<li><a href="https://techcommunity.microsoft.com/blog/azurenetworkingblog/-/4479416" target="_blank" rel="noopener noreferrer">Azure Networking Blog — Azure Front Door Resiliency Series, Part 1 (covering the Oct 9 and Oct 29, 2025 incidents) — Microsoft Tech Community</a> (primary)</li>
+<li><a href="https://www.thousandeyes.com/blog/microsoft-azure-front-door-outage-analysis-october-29-2025" target="_blank" rel="noopener noreferrer">Microsoft Azure Front Door Outage Analysis: October 29, 2025 — ThousandEyes</a></li>
+<li><a href="https://www.infoq.com/news/2025/11/azure-afd-control-plane-failure" target="_blank" rel="noopener noreferrer">Azure AFD Control Plane Failure — InfoQ</a></li>
+<li><a href="https://www.datacenterdynamics.com/en/news/azure-front-door-configuration-change-causes-microsoft-cloud-issues" target="_blank" rel="noopener noreferrer">Azure Front Door configuration change causes Microsoft cloud issues — DataCenterDynamics</a></li>
+<li><a href="https://www.itpro.com/uk/infrastructure/the-microsoft-azure-outage-explained-what-happened-who-was-impacted-and-what-can-we-learn-from-it" target="_blank" rel="noopener noreferrer">The Microsoft Azure outage explained: what happened, who was impacted, and what can we learn from it? — ITPro</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — internet-facing edge exploitation, with the GoAnywhere MFT zero-day (CVE-2023-0669) exploited by the Cl0p ransomware group as a candidate, pending confirmation it isn't already covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Make Backups Immutable So an Admin-Level Attacker Cannot Delete Them</h2>
+        
+            <h3>The Advice</h3>
+            <p>Lock every backup with immutable, write-once storage so that even an attacker holding full administrator credentials cannot delete, encrypt, or shorten its retention before the clock runs out.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Having a backup is not the same as having a backup an attacker cannot touch. Ransomware operators know that a working backup is the one thing that lets a victim refuse to pay, so before they ever detonate the encryption payload, they go after the backups first: deleting snapshots, disabling backup jobs, wiping shadow copies, or removing backup storage accounts entirely. This is a well-documented step in modern ransomware intrusions, not an edge case. If the same administrator credentials that manage production systems can also delete or modify the backup, then &quot;we have backups&quot; is not actually a control — it is a single point of failure that collapses the moment one admin account is compromised, which is exactly how these intrusions usually start. The real-world incident class here is consistent across the industry: organizations that believed they were covered because backups existed, only to find the backups gone or encrypted alongside everything else when recovery time came.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Turn on object-level immutability on the backup target itself</strong> — not just encryption. Use a write-once-read-many (WORM) control such as Amazon S3 Object Lock in Compliance mode, Azure Blob immutable storage with time-based retention, or your backup platform's equivalent vault lock.</li>
+<li><strong>Separate the identity that manages backup retention from everyday admin accounts.</strong> If the same credentials that administer production can also shorten or remove a retention lock, the lock is decorative. Put backup administration behind its own account, role, or even a separate account/tenant.</li>
+<li><strong>Set the retention window to outlast realistic detection time</strong>, commonly 30 days or more, so a slow-moving intrusion that sits quietly before striking does not get to lock removal before the backups are already protected.</li>
+<li><strong>Verify the control by trying to break it</strong>, not by checking a console toggle. Attempt to delete or shorten retention on a test object using privileged credentials and confirm the platform actually refuses the request.</li>
+<li><strong>Run a scheduled restore drill from the immutable copy</strong> and confirm the restored data is intact and usable, not just that the object is still sitting in storage.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Immutable storage costs more, and locked backups mean we can't fix our own mistakes.&quot; The senior-engineer rebuttal: the extra storage cost is trivial compared to a ransomware recovery bill, and you are not choosing between flexibility and safety — you keep your normal, short-retention backups for everyday restores and apply the compliance-mode lock specifically to the copies that need to survive an attacker with admin rights. A mistaken write doesn't need to be deletable from the hardened copy; it needs to be recoverable from a different, unlocked one.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/security-best-practices/safeguard.html" target="_blank" rel="noopener noreferrer">Step 6. Safeguard backups using immutable storage — AWS Prescriptive Guidance</a></li>
+<li><a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel_backing_up_data_secured_backups_data.html" target="_blank" rel="noopener noreferrer">REL09-BP02 Secure and encrypt backups — AWS Well-Architected Framework</a></li>
+<li><a href="https://www.cisa.gov/stopransomware/ransomware-guide" target="_blank" rel="noopener noreferrer">#StopRansomware Guide — CISA, FBI, NSA, MS-ISAC</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>The Confused Deputy Problem</h2>
+        
+            
+            <p>There's a vulnerability pattern that shows up constantly in cloud architectures, and it doesn't look like a bug at all — it looks like a feature working exactly as designed. It's called the confused deputy problem.</p>
+<p>Here's the setup in plain English: a &quot;deputy&quot; is some service that has more privilege than you do, and does things on your behalf. Think of an AWS Lambda function, an S3 bucket, or an SNS topic — short for Simple Notification Service — that's allowed to call other cloud services using its own permissions, not yours. The confused deputy problem happens when an attacker tricks that privileged service into performing an action for them, by pointing it at something the attacker doesn't actually have permission to touch, but the deputy does.</p>
+<p>Why it matters in production: this isn't theoretical, it's the exact mechanism behind several real cross-account breaches. Say Company A has a Lambda function allowed to read from a bucket Company A owns. If that Lambda can also be triggered by &quot;any S3 event&quot; from anywhere, and nothing checks which account the event actually came from, an attacker who owns their own bucket can configure it to send a notification to that same Lambda — and get it to run with Company A's privileges, touching Company A's data.</p>
+<p>The senior take: most engineers only ask &quot;does this role have permission to do X.&quot; A senior engineer also asks &quot;can I prove this request is coming from who I expect, not just anyone who knows this resource exists.&quot; That's exactly why cloud resource policies have condition keys like source ARN and source account — they're not decoration, they're the fix for this specific problem. Skip them, and a correctly scoped permission set can still be abused.</p>
+<p>Here's a plain-life version. Imagine you authorize your building's doorman to accept packages on your behalf from your regular courier. A confused deputy problem is someone else putting on a similar uniform, and the doorman accepting a package for them too — because he only checked &quot;is this a courier,&quot; never &quot;is this actually my courier.&quot;</p>
+<p>A good way to open this at work: &quot;Does this trust relationship check who's actually calling, or just that the caller claims to be the right kind of service?&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>The confused deputy problem is when a privileged service gets tricked into acting on an attacker's behalf because it never verified exactly who asked it to act.</li>
+<li>Condition keys like source ARN and source account exist specifically to close this gap, and skipping them is a common way a correctly scoped permission set still gets abused.</li>
+<li>&quot;Does this have permission&quot; and &quot;can I prove who's actually calling&quot; are two different questions, and a senior engineer always asks both.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q:</strong> &quot;You're reviewing a Lambda function that's triggered by S3 events across multiple accounts. What's the first thing you check for a confused deputy risk?&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Two critical flaws in an identity management platform just blew through a brand-new three-day federal patch deadline — and that three-day window is the real story, not just the bugs. If you're the person who decides how fast &quot;critical&quot; has to mean &quot;today&quot; in your own environment, this is a live example of where that clock is heading. Two stories today: what just happened with Ping Identity's PingIDM platform, and the directive that's rewriting how fast &quot;critical&quot; has to move.</p>
+<p>Start with PingIDM, software large organizations use to manage who's allowed to log into what, and with what permissions. On December 4th, the Cybersecurity and Infrastructure Security Agency, or CISA, added two PingIDM flaws to its Known Exploited Vulnerabilities catalog, confirming both are already being used in real attacks. The first, CVE-2026-80325 — CVE just means a standardized public vulnerability ID — lets a user who's already logged in run their own scripts on the server by exploiting how it checks policy objects. CISA rates it 9.9 out of 10. The second, CVE-2026-80326, lets a lower-privileged user slip past field-level access controls just by copying a managed object, exposing data they were never cleared to see. That one's rated 8.8. Ping Identity has fixed versions out now. Here's the part that should grab you: CISA didn't give its usual two to three weeks. The deadline was December 7th — yesterday. My take: when the system deciding who gets access to what is itself broken, every day it stays unpatched, your access controls are decorative at best.</p>
+<p>Which brings us to why that window was so short. Back in June, CISA issued Binding Operational Directive 26-04, replacing the old flat &quot;patch every listed bug in two to three weeks&quot; rule with a risk-based one. Under it, a flaw only gets three days instead of three weeks when four things are all true: it's reachable from the public internet, it's already confirmed exploited, an attacker can automate the exploit, and it hands over full control if it works. PingIDM checked every box. My read: that's where vulnerability management is heading everywhere, not just government — treat every finding the same, and you either burn your team out chasing low-risk bugs, or move too slowly on the ones that actually matter. The fix isn't working faster across the board. It's sorting faster.</p>
+<p>Through-line: a three-day deadline isn't bureaucratic overreach — it's what happens when urgency finally gets scored by exposure and impact, not just a severity number.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/news-events/alerts/2026/12/04/cisa-adds-three-known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — CISA Adds Three Known Exploited Vulnerabilities to Catalog (December 4, 2026)</a> (primary)</li>
+<li><a href="https://thehackernews.com/2026/12/cisa-warns-of-3-critical-pingidm-and.html" target="_blank" rel="noopener noreferrer">The Hacker News — CISA Warns of 3 Critical PingIDM and Azure API Management Flaws Under Active Exploitation</a></li>
+<li><a href="https://scworld.com/brief/cisa-adds-microsoft-azure-and-ping-identity-flaws-to-known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">SC World — CISA adds Microsoft Azure and Ping Identity flaws to known exploited vulnerabilities catalog</a></li>
+<li><a href="https://www.rescana.com/post/pingidm-cve-2026-80325-and-cve-2026-80326-script-execution-and-access-control-bypass-exploited-update-now" target="_blank" rel="noopener noreferrer">Rescana — PingIDM CVE-2026-80325 and CVE-2026-80326: Script Execution and Access Control Bypass Exploited</a></li>
+<li><a href="https://content.govdelivery.com/accounts/USDHSCISA/bulletins/41b445a" target="_blank" rel="noopener noreferrer">CISA — CISA Releases Binding Operational Directive 26-04 on Prioritizing Security Updates Based on Risk</a> (primary)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/cisa-tells-govt-agencies-to-patch-critical-exploited-flaws-in-3-days/" target="_blank" rel="noopener noreferrer">BleepingComputer — CISA tells govt agencies to patch critical exploited flaws in 3 days</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
