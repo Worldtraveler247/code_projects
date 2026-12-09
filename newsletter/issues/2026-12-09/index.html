@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Wednesday, December 9, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 9, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Wednesday, December 9, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>GoAnywhere MFT Zero-Day (CVE-2023-0669)</h2>
+        
+            
+            <p>Here's a vulnerability that looks small on paper and still led to roughly 130 organizations getting extorted. In late January 2023, Fortra's GoAnywhere MFT — a managed file transfer tool used by thousands of companies to move sensitive files around — had a hole in it that let an attacker run code on the server without ever logging in the normal way.</p>
+<p>Here's how it actually happened. GoAnywhere ships with an administrative console, and that console has a License Response Servlet that takes in a piece of serialized data and rebuilds it into a live object. The vulnerability, now tracked as CVE-2023-0669, let an attacker hand that servlet a malicious serialized object instead of a legitimate one. When the server deserialized it, the attacker's code ran — command injection, no valid password required at that servlet. Fortra itself first became aware of in-the-wild exploitation around January 28 through 30, posted a public advisory on February 1, and shipped a fix in version 7.1.2. CISA added it to the Known Exploited Vulnerabilities catalog on February 10 and gave federal agencies until March 3 to patch.</p>
+<p>Now, here's the detail that actually decided who got hit. Fortra's own guidance had long said the administrative console should sit on the internal network, not the open internet. Every organization that followed that advice had a much smaller window of exposure, because the attacker generally needed to reach that console directly. The organizations that left it internet-facing — often for convenience, so an admin could manage it remotely — are the ones the Cl0p ransomware gang went after. Cl0p claimed to have compromised about 130 organizations in roughly ten days, stealing data rather than deploying ransomware, and then ran its usual extortion playbook on a leak site. Some victims, including firms that initially told customers their data was unaffected, later learned otherwise only after a ransom email arrived — a sign that the first round of incident triage underestimated what had actually left the building.</p>
+<p>So what held, and why does it matter for an interview? The patch cycle itself worked about as well as a zero-day allows: discovery, public advisory, and a fix within days, followed by a KEV listing that forced a federal deadline. What separated a contained incident from a breach wasn't the patch — it was whether an organization had already restricted that admin console to an internal network before the vulnerability ever existed.</p>
+<p>So what should a senior engineer change about how they work? Treat every management interface — not just the main application — as something that needs network segmentation by default, long before a CVE gives you a reason to care. In a RHEL and Podman lab, that means putting an administrative port behind a bind address or firewall rule scoped to an internal network segment, and proving from a simulated &quot;internet&quot; host that the port simply isn't reachable, rather than relying on the application's own login screen as the only control.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jan 28–30, 2023</td>
+<td>Fortra becomes aware of suspicious activity on GoAnywhere MFT customer instances; in-the-wild exploitation of an unpatched flaw in the administrative console is later confirmed</td>
+</tr>
+<tr>
+<td>Feb 1, 2023</td>
+<td>Fortra publishes a security advisory for the flaw and releases patched version 7.1.2</td>
+</tr>
+<tr>
+<td>Feb 10, 2023</td>
+<td>CISA adds CVE-2023-0669 to the Known Exploited Vulnerabilities (KEV) catalog, alongside two unrelated CVEs, with a federal remediation due date of March 3, 2023</td>
+</tr>
+<tr>
+<td>Mar 2023</td>
+<td>The Cl0p ransomware group begins listing victims on its leak site, claiming to have compromised roughly 130 organizations via the GoAnywhere flaw over about a ten-day exploitation window; named victims reported in the press include Hitachi Energy, Procter &amp; Gamble, Rubrik, Saks Fifth Avenue, and the City of Toronto</td>
+</tr>
+<tr>
+<td>Mar 22–24, 2023</td>
+<td>Press reporting (TechCrunch and others) documents victim organizations learning of data theft only after receiving ransom demands, in some cases after Fortra had earlier told them their data was unaffected</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: reporting differs on whether exploitation required reaching the administrative console pre-authentication or with some level of access to it — NVD's CVSS vector lists &quot;Privileges Required: High,&quot; while several vendor write-ups describe it as requiring only network access to the admin console rather than a valid account. This script states the disputed point rather than picking one version. The full scope of victims was also never independently confirmed; Cl0p's own claim of &quot;about 130&quot; organizations is a threat-actor statement, not a verified count.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The administrative console was reachable from the open internet on affected instances, with no network-layer restriction limiting who could even attempt the exploit</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The License Response Servlet deserialized attacker-supplied serialized data into a live object without validating or restricting what it could contain</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A management interface not required for day-to-day file-transfer operations was left enabled and exposed, beyond what the application's core function needed</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Fortra's early incident assessments told some customers their data was unaffected before exfiltration was later confirmed, extending the time before victims could respond</td>
+<td>IR-4 — Incident Handling</td>
+</tr>
+<tr>
+<td>5</td>
+<td>No compensating control (WAF rule, IP allow-list) existed at the vulnerable servlet to blunt a zero-day while a vendor patch was still being developed</td>
+<td>SI-2 — Flaw Remediation</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Where this stayed a non-event, it was almost always because of one thing: the organization had already restricted the GoAnywhere administrative console to an internal network segment, following Fortra's own long-standing deployment guidance, so the vulnerability in the License Response Servlet was never reachable by an outside attacker in the first place. The vendor side also moved fast once exploitation was confirmed — advisory and patch within days, and a KEV listing that forced a hard federal deadline. Naming the segmentation control specifically, rather than just saying &quot;they patched it,&quot; is the senior-level distinction: a patch closes a hole after the fact, but network segmentation is what determines whether that hole was ever exposed to begin with.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2023-0669" target="_blank" rel="noopener noreferrer">NVD — CVE-2023-0669 Detail</a> (primary)</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities Catalog</a> (primary)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/clop-ransomware-claims-it-breached-130-orgs-using-goanywhere-zero-day/" target="_blank" rel="noopener noreferrer">Clop ransomware claims it breached 130 orgs using GoAnywhere zero-day — BleepingComputer</a></li>
+<li><a href="https://techcrunch.com/2023/03/22/fortra-goanywhere-ransomware-attack" target="_blank" rel="noopener noreferrer">Fortra GoAnywhere ransomware attack — TechCrunch</a></li>
+<li><a href="https://www.darkreading.com/cyberattacks-data-breaches/clop-keeps-racking-up-ransomware-victims-with-goanywhere-flaw-" target="_blank" rel="noopener noreferrer">Clop Keeps Racking Up Ransomware Victims With GoAnywhere Flaw — DarkReading</a></li>
+<li><a href="https://www.bankinfosecurity.com/clop-goanywhere-attacks-have-now-hit-130-organizations-a-21526" target="_blank" rel="noopener noreferrer">Clop-GoAnywhere Attacks Have Now Hit 130 Organizations — BankInfoSecurity</a></li>
+<li><a href="https://www.sentinelone.com/vulnerability-database/cve-2023-0669/" target="_blank" rel="noopener noreferrer">CVE-2023-0669 vulnerability database entry — SentinelOne</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — cloud misconfiguration and IAM, with Microsoft AI research's 2023 exposed Azure Storage account (roughly 38 TB of internal data left reachable via an overly permissive SAS token, found by Wiz) as a candidate, pending confirmation it isn't already covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Deploy Data Loss Prevention to Stop Sensitive Data From Leaving the Network</h2>
+        
+            <h3>The Advice</h3>
+            <p>Deploy a data loss prevention (DLP) tool that inspects the content of what is leaving your network, not just where it's going, so sensitive data gets blocked or flagged before it walks out through email, a cloud upload, or a USB drive.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A firewall or egress filter decides whether a connection is allowed based on destination: which IP, which domain, which port. It has no idea what's inside that connection. That means a user can zip up a spreadsheet full of customer Social Security numbers and upload it to an approved, &quot;allowed&quot; cloud storage service, and the firewall sees nothing wrong, because nothing about the destination was wrong. DLP closes that gap by inspecting content and context — it looks at the data itself, not just where it's headed.</p>
+<p>Without it, the most common failure mode isn't a sophisticated attacker tunneling data out through a covert channel. It's an employee emailing a client list to a personal account to work from home, a contractor syncing a folder of source code to a personal cloud drive, or a compromised account quietly uploading files to an external storage bucket, all over channels that are already permitted by policy. CIS Security's own guidance on this control is blunt about the limits: DLP is strong against this kind of accidental or careless loss, but weaker against a determined insider or attacker who is deliberately and carefully exfiltrating data. That's exactly why it has to be paired with monitoring and alerting, not treated as a silver bullet.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li>Classify the data first. Inventory where sensitive data lives (customer PII, source code, credentials, health records) and tag it. A DLP tool pointed at unclassified data just generates noise.</li>
+<li>Roll out in monitor-only mode first. Run the DLP engine in detection mode against real traffic for a few weeks to see what actually trips the rules before anything gets blocked, so you tune out false positives instead of breaking legitimate work on day one.</li>
+<li>Cover every channel, not just email. Deploy inspection at the email gateway, the web/cloud proxy (a CASB for SaaS traffic), and on endpoints (USB, clipboard, print) — a DLP tool that only watches email misses most of the real exits.</li>
+<li>Verify it's actually working, don't trust the toggle. Have someone on the team deliberately try to send a file containing a fake-but-realistic sensitive data pattern (a test SSN or test credit card number) out through each covered channel, and confirm the tool alerts or blocks every time.</li>
+<li>Review the alert queue on a schedule and feed confirmed hits back into the rules. A DLP console with zero alerts for weeks almost always means it's misconfigured or blind, not that nothing sensitive ever moves.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;DLP is going to flood us with false positives and block people from doing their jobs.&quot; The senior-engineer answer: that's a rollout problem, not a reason to skip the control. Start in monitor-only mode, build rules against real classified data and real traffic patterns, and only flip to blocking once the false-positive rate is manageable for the highest-confidence rules. And remember what DLP is actually for — CIS itself notes it catches accidental and careless loss far more reliably than a determined attacker, and accidental loss is the bulk of real-world exposure, so even an imperfect DLP rollout is covering the most likely failure.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://cas8.docs.cisecurity.org/en/latest/source/Controls3/" target="_blank" rel="noopener noreferrer">CIS Control 3: Data Protection</a> — CIS Controls v8 (Safeguard calls for deploying a DLP tool, such as a host-based DLP product, to find and protect sensitive data stored, processed, or transmitted through enterprise assets)</li>
+<li><a href="https://www.tenable.com/audits/references/800-53/SC-7(10)" target="_blank" rel="noopener noreferrer">NIST SP 800-53 Rev. 5 — SC-7(10) Prevent Exfiltration</a> — control text reproduced from the official NIST SP 800-53 Rev. 5 catalog, requiring organizations to prevent exfiltration of information and conduct exfiltration tests at an organization-defined frequency</li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>The Lethal Trifecta in AI Agent Security</h2>
+        
+            
+            <p>Here's a question worth asking about any AI agent you deploy: can it read something sensitive, can it read something an attacker controls, and can it send data somewhere outside your boundary? If the answer to all three is yes, you don't have a chatbot anymore — you have an exfiltration channel waiting for an exploit.</p>
+<p>Security researchers call this the lethal trifecta, and it's the mental model senior engineers reach for instead of just asking &quot;did we block prompt injection?&quot; The three ingredients are: private data the agent can access — your email, your internal documents, your database; untrusted input the agent will process — a web page, a PDF someone sent you, a support ticket; and a way for the agent to communicate externally — sending an email, posting to an API, writing to a file a web server can read. Any one or two of those, by themselves, is fine. A chatbot that only reads public web pages is harmless. A tool that only reads your private calendar and never touches the open internet is harmless too. The danger shows up the moment all three combine in a single agent with a single set of permissions.</p>
+<p>Here's the senior-level catch: you can't patch your way out of this the way you'd patch a buffer overflow. Prompt injection isn't a bug you fix once — it's a property of how large language models work. They can't reliably tell the difference between &quot;the user's instructions&quot; and &quot;text that happens to look like instructions,&quot; especially when that text arrives buried inside a web page the agent was just asked to summarize. So the fix a senior engineer reaches for isn't better filtering. It's breaking the triangle: give the agent read access to sensitive data, but strip its ability to make outbound calls unless a human approves the specific action. Or let it browse untrusted content, but only inside a sandboxed session with zero access to your real credentials.</p>
+<p>Think of it like a bank teller who's fluent in every language that walks through the door — including notes passed by robbers that say &quot;the manager says empty the vault.&quot; A good teller doesn't get smarter about spotting fake notes. The bank just makes sure no single teller has both the vault combination and the authority to hand cash to anyone who hands them a note.</p>
+<p>So the next time someone asks whether your AI agent is &quot;secure,&quot; don't answer with a yes or no. Ask them: what private data can it touch, what untrusted content can it read, and what can it send out — and is any single agent sitting on all three at once?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ul>
+<li>The lethal trifecta is private data, untrusted input, and an exfiltration path — remove any one leg and the risk collapses even if the other two stay.</li>
+<li>Prompt injection can't be reliably &quot;fixed&quot; at the model level, so senior design puts the control at the permission boundary, not in a content filter.</li>
+<li>The same framework applies beyond chatbots — it's how you should evaluate any autonomous tool-using system, including CI/CD bots and RPA pipelines.</li>
+</ul>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;Your agent needs to read internal tickets and also needs to send Slack messages — isn't that already two legs of the trifecta? How would you handle it?&quot;</strong></p>
+<p>My answer: that's exactly the trifecta forming, so I'd look hard at the third leg — untrusted input — before shipping it. If the agent only reads tickets our own employees filed, I'd treat that as a closed loop and accept the risk with logging in place. But if it can also open a linked attachment or fetch a URL someone pasted into a ticket, that's untrusted content flowing into a system that already has read access to internal data and a live outbound channel to Slack — so I'd gate the Slack-send step behind a human approval, or restrict it to a fixed allowlist of channels and message templates it can't improvise beyond.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Right now, there is no patch for a Microsoft Exchange Server flaw that attackers are already using in live attacks. If you manage any on-premises mail server, that sentence alone should get your attention. Two stories today: an unpatched Exchange zero-day under active attack, and a twenty-year-old Linux kernel flaw that can knock a server offline with nothing more than ordinary web traffic.</p>
+<p>Start with Exchange. On December 7, the Cybersecurity and Infrastructure Security Agency, or CISA, added CVE-2026-145693 to its Known Exploited Vulnerabilities catalog — CVE just means a standardized public vulnerability ID. The flaw sits in Outlook Web Access, the browser-based interface Exchange users log into, and it's a cross-site scripting bug, meaning an attacker can sneak malicious script into a page that then runs in someone else's browser session. CISA and Security Affairs both report a severity score of 9.3 out of 10, and no account is needed to attempt it. Here's the part that matters most: as of this writing, Microsoft has not shipped a permanent fix. Instead, the company says its Exchange Emergency Mitigation Service will automatically shield Exchange Subscription Edition servers, but Exchange 2016 and Exchange 2019 won't get an automatic fix at all. CISA gave federal civilian agencies until December 10 to apply mitigations. My take: a senior engineer treats &quot;no patch yet&quot; as a call to apply every mitigation the vendor publishes immediately and verify it landed — waiting for a patch isn't a plan, it's a bet.</p>
+<p>Which brings us to a very different kind of flaw — one that doesn't need a login at all. Security researcher Hyunwoo Kim disclosed a Linux kernel bug nicknamed NoisyTCP, tracked as CVE-2026-99288, in the kernel's TCP connection-handling code. According to Red Hat and multiple outlets including BleepingComputer and Cybernews, it's a race condition — two parts of the kernel touching the same piece of memory at nearly the same instant — that triggers a null pointer crash, taking down the entire host, not just one application. Kim says it can be set off against default Nginx, Apache, and SSH servers, and Red Hat rates it 7.5. The bug has existed since 2015; the upstream fix landed in early November, and it's still rolling out across kernel branches and distributions. My read: this is the quieter danger in patch management — a bug that's been sitting untouched for over a decade doesn't feel urgent until someone shows you it's remotely triggerable with ordinary traffic.</p>
+<p>So here's the through-line: whether a flaw is four days old or eleven years old, the question that actually matters is the same one — can someone reach it, and what does it cost you if they do.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/news-events/alerts/2026/12/07/cisa-adds-one-known-exploited-vulnerability-catalog" target="_blank" rel="noopener noreferrer">CISA — CISA Adds One Known Exploited Vulnerability to Catalog (December 7, 2026)</a> (primary)</li>
+<li><a href="https://securityaffairs.com/204892/hacking/u-s-cisa-adds-microsoft-exchange-server-flaw-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">Security Affairs — U.S. CISA adds Microsoft Exchange Server flaw to its Known Exploited Vulnerabilities catalog</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/microsoft-warns-of-exchange-server-zero-day-exploited-in-attacks/" target="_blank" rel="noopener noreferrer">BleepingComputer — Microsoft warns of Exchange Server zero-day exploited in attacks</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/linux/new-noisytcp-linux-kernel-flaw-lets-attackers-crash-servers/" target="_blank" rel="noopener noreferrer">BleepingComputer — New NoisyTCP Linux kernel flaw lets attackers crash servers</a></li>
+<li><a href="https://www.scworld.com/brief/security-researcher-identifies-critical-noisytcp-vulnerability-in-linux-kernel" target="_blank" rel="noopener noreferrer">SC World — Security researcher identifies critical NoisyTCP vulnerability in Linux kernel</a></li>
+<li><a href="https://corgea.com/research/cve-2026-99288-noisytcp-linux-tcp-request-socket-race-remote-crash" target="_blank" rel="noopener noreferrer">Corgea Research — CVE-2026-99288: NoisyTCP Linux TCP Request Socket Race Remote Crash</a> (primary)</li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
