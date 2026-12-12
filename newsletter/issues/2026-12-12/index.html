@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Saturday, December 12, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 12, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Saturday, December 12, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>FortiWeb Path Traversal / Authentication Bypass (CVE-2025-64446)</h2>
+        
+            
+            <p>Here's a vulnerability that let a stranger with no password at all create their own administrator account on a security appliance. On November 14, 2025, Fortinet confirmed that a flaw in its FortiWeb web application firewall was being actively exploited, and the US Cybersecurity and Infrastructure Security Agency, or CISA, added it to its Known Exploited Vulnerabilities catalog the same day.</p>
+<p>Here's how it actually happened. The flaw is tracked as CVE-2025-64446, and researchers at watchTowr describe it as really two bugs chained together: a relative path traversal in FortiWeb's management interface, paired with an authentication bypass. Send the right crafted HTTP or HTTPS request to that interface, and you don't need a username or a password — you can create a brand-new administrator account from scratch. From there, an attacker had full administrative control over the appliance itself, the box that's supposed to be inspecting and filtering traffic for web applications behind it. Some researchers report attackers chained a second flaw, CVE-2025-58034, right after, to escalate what that new admin account could do.</p>
+<p>Here's the root cause in plain terms: a management interface built to configure a security product didn't correctly verify who was asking before handing out administrator rights. That's the same category of bug as leaving a server room door that looks locked but opens if you push the right spot.</p>
+<p>So what held, and what didn't? FortiWeb boxes with their management interface reachable from the open internet were exposed the moment this became a zero-day — that's been Fortinet's long-standing guidance for every management console it ships, and it's the same lesson from other appliance incidents this series has covered. CrowdSec, a threat-intelligence firm, reported roughly 60 distinct IP addresses actively probing for this flaw. Fortinet has not published a count of how many organizations were actually compromised, and reporting differs on exactly when exploitation began — some researchers trace it back to early October 2025, over a month before Fortinet's public advisory, though that date comes from a single source and I'd treat it as unconfirmed. What's not in dispute is the fix: Fortinet shipped patched versions and CISA gave federal civilian agencies until November 21, 2025, to apply them.</p>
+<p>So what should a senior engineer change about how they work? Never trust a management interface just because it sits on a &quot;security&quot; device — a firewall, a VPN concentrator, a WAF, is still software with its own authentication logic, and that logic can fail just like any application's can. In an AWS or Kubernetes lab, that means putting every administrative endpoint — not just the production-facing one — behind its own network ACL or security group scoped to a management subnet, and then actually testing from outside that subnet that the door doesn't open, instead of assuming a vendor's default configuration already did it for you.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Early October 2025 (disputed)</td>
+<td>One threat-intelligence source reports exploitation activity against FortiWeb management interfaces beginning around this time — this date is unverified and comes from a single secondary source</td>
+</tr>
+<tr>
+<td>Nov 14, 2025</td>
+<td>Fortinet publishes PSIRT advisory FG-IR-25-910 for CVE-2025-64446, a relative path traversal (CWE-23) in FortiWeb that enables an authentication bypass allowing creation of unauthorized administrator accounts; CISA adds CVE-2025-64446 to its Known Exploited Vulnerabilities (KEV) catalog the same day</td>
+</tr>
+<tr>
+<td>Nov 14, 2025</td>
+<td>Multiple national CERTs and vendors (New Zealand NCSC, Singapore CSA, Belgium CCB, Rapid7, Qualys, Tenable) publish their own advisories confirming active in-the-wild exploitation</td>
+</tr>
+<tr>
+<td>Nov 21, 2025</td>
+<td>CISA's KEV-mandated remediation due date for federal civilian agencies</td>
+</tr>
+<tr>
+<td>Ongoing (Nov 2025)</td>
+<td>CrowdSec Intelligence reports observing roughly 60 distinct IP addresses scanning for or attempting to exploit the vulnerability; researchers (watchTowr) report attackers chaining a second KEV-listed flaw, CVE-2025-58034, after initial access to escalate privileges further</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: reporting disagrees on the CVSS score (9.1 per Rapid7 and Security Affairs; 9.8 per CCB Belgium and UpGuard) and on the exact affected version ranges — CISA's bulletin lists FortiWeb 7.6.0–7.6.4 and 8.0.0–8.0.1, while other vendor write-ups extend the affected range down through 7.0.x and flag older unsupported 6.x branches as vulnerable too. Fortinet has not published a count of compromised organizations, and the claim that exploitation began in early October 2025 — over a month before public disclosure — is not independently corroborated.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The FortiWeb management interface accepted a crafted request and created a new administrator account without properly authenticating the requester</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A relative path traversal flaw in the management interface's request handling was not caught by input validation before being processed</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Management interfaces reachable from the public internet, rather than restricted to an internal administrative network, gave an unauthenticated attacker a path to the vulnerable code at all</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>4</td>
+<td>No public reporting indicates organizations had log-based detection in place to flag the sudden creation of a new administrator account — the exact event Qualys and CISA's own remediation guidance tells defenders to hunt for after the fact</td>
+<td>AU-6 — Audit Review, Analysis, and Reporting</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A second vulnerability, CVE-2025-58034, was reportedly chained immediately after initial access to escalate privileges further, with no compensating control breaking that chain</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Public reporting on this incident is thinner on &quot;what held&quot; than on past entries in this series — Fortinet has not published a victim count or a postmortem naming specific organizations that avoided compromise, which is itself worth saying out loud in an interview rather than papering over. What the advisories converge on is the same structural point raised in this folder's GoAnywhere entry: a management or administrative interface is only as safe as the network it's reachable from. Fortinet's own longstanding guidance is that management interfaces should not be exposed to the internet; wherever that guidance was actually followed, this unauthenticated, web-request-based attack simply had nothing to reach. The secondary control that mattered after the fact was detection — CISA and Qualys both told defenders to specifically review logs for unexpected new administrator accounts, meaning the organizations most likely to catch a quiet compromise were the ones already doing routine audit review of privileged-account changes, not just patch compliance.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-64446" target="_blank" rel="noopener noreferrer">NVD — CVE-2025-64446 Detail</a> (primary)</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA Known Exploited Vulnerabilities Catalog</a> (primary)</li>
+<li><a href="https://www.fortiguard.com/psirt/FG-IR-25-910" target="_blank" rel="noopener noreferrer">Fortinet PSIRT Advisory FG-IR-25-910</a> (primary)</li>
+<li><a href="https://www.theregister.com/2025/11/14/fortinet_active_exploit_cve_2025_64446/" target="_blank" rel="noopener noreferrer">Fortinet finally confirms active exploitation of critical FortiWeb vulnerability — The Register</a></li>
+<li><a href="https://www.rapid7.com/blog/post/etr-critical-vulnerability-in-fortinet-fortiweb-exploited-in-the-wild" target="_blank" rel="noopener noreferrer">CVE-2025-64446: Critical Vulnerability in Fortinet FortiWeb Exploited in the Wild — Rapid7</a></li>
+<li><a href="https://blog.qualys.com/vulnerabilities-threat-research/2025/11/14/unauthenticated-authentication-bypass-in-fortinet-fortiweb-cve-2025-64446-exploited-in-the-wild" target="_blank" rel="noopener noreferrer">Unauthenticated Authentication Bypass in Fortinet FortiWeb (CVE-2025-64446) Exploited in the Wild — Qualys ThreatPROTECT</a></li>
+<li><a href="https://www.tenable.com/blog/cve-2025-64446-fortinet-fortiweb-zero-day-path-traversal-vulnerability-exploited-in-the-wild" target="_blank" rel="noopener noreferrer">CVE-2025-64446 Fortinet FortiWeb Zero-Day Path Traversal Vulnerability Exploited in the Wild — Tenable</a></li>
+<li><a href="https://securityaffairs.com/184652/hacking/u-s-cisa-adds-fortinet-fortiweb-flaw-to-its-known-exploited-vulnerabilities-catalog-2.html" target="_blank" rel="noopener noreferrer">U.S. CISA adds Fortinet FortiWeb flaw to its Known Exploited Vulnerabilities catalog — Security Affairs</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — operational and change-management failure, with Jaguar Land Rover's 2025 cyber incident and resulting multi-week production shutdown as a candidate, pending confirmation it isn't already covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Build and Maintain a Real-Time Enterprise Asset Inventory</h2>
+        
+            <h3>The Advice</h3>
+            <p>Maintain a continuously updated inventory of every device, server, and piece of software connecting to your network, because you cannot patch, monitor, or defend what you don't know exists.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Every other control on this list — patching, EDR, segmentation, logging — assumes someone already knows the full list of systems that need it. In practice, that list is almost always wrong. A test server someone spun up two years ago. A laptop a contractor never returned. A shadow IT tool finance signed up for with a company card. None of these show up in a patch cycle or a vulnerability scan, because nobody told the scanner they exist.</p>
+<p>This is exactly how attackers find their way in: not through the hardened, well-known systems, but through the forgotten ones. CISA and NIST both point to unmanaged and unaccounted-for assets as a recurring root cause in breach investigations — a device nobody was watching sits unpatched, gets compromised, and becomes the attacker's foothold into everything else. Without an inventory, the security team is defending a network whose actual size and shape they don't fully know.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Establish the baseline.</strong> Stand up an asset inventory covering hardware, and separately, software and services — CIS Controls v8 splits these into two linked controls for a reason: a device inventory alone misses unauthorized software running on authorized machines.</li>
+<li><strong>Automate discovery, don't rely on spreadsheets.</strong> Use active scanning, passive network monitoring, and cloud API queries (AWS Config, Azure Resource Graph, etc.) to populate and refresh the inventory continuously, not once a quarter.</li>
+<li><strong>Define what &quot;authorized&quot; means.</strong> Any asset discovered that isn't in the authorized list gets flagged, investigated, and either onboarded or removed — not ignored.</li>
+<li><strong>Tie the inventory to every other control.</strong> Patch management, vulnerability scanning, and EDR deployment should all pull their target list from the same inventory, so gaps in one show up as gaps in the others.</li>
+<li><strong>Verify it, don't just enable it.</strong> Pick ten random IP addresses from your network traffic logs or DHCP leases and confirm each one maps to a known, inventoried asset. Any address you can't match to an owner is your actual exposure — not the number of assets your tool claims to track.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We already have a CMDB, this is solved.&quot; A configuration management database that's updated manually and reviewed once a year isn't an inventory, it's a snapshot of what people remembered to type in. The senior-engineer rebuttal: ask when it last reconciled against live network traffic. If the answer is &quot;it doesn't,&quot; the CMDB and the real network have already drifted apart, and that drift is exactly where the next incident starts.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisecurity.org/controls/inventory-and-control-of-enterprise-assets" target="_blank" rel="noopener noreferrer">CIS Critical Security Control 1: Inventory and Control of Enterprise Assets</a></li>
+<li><a href="https://www.nist.gov/document/nist-csf-20-core-withdrawn-csf-11-elements" target="_blank" rel="noopener noreferrer">NIST Cybersecurity Framework 2.0 Core — Asset Management (ID.AM-01, ID.AM-02)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Linux Capabilities: Why Root Isn&#39;t All-or-Nothing</h2>
+        
+            
+            <p>Here's a question that trips people up: if a process needs to bind to port 80, does it really need to run as root? Most people's gut answer is yes. The senior answer is no — and the reason why is a feature most engineers have used without ever naming it: Linux capabilities.</p>
+<p>For decades, Linux split the world into two categories: root, which could do absolutely anything on the system, and everyone else, who could do almost nothing privileged at all. That's a huge amount of power sitting behind one single check. Capabilities break that one giant privilege into dozens of specific, independent permissions. Need to bind to a port below 1024, like port 80 or 443? That's one capability, called CAP_NET_BIND_SERVICE. Need to change file ownership? That's a different one. Need to load kernel modules? A different one again. A process can be granted exactly the slice of root's power it actually needs, and nothing else.</p>
+<p>Here's the senior-level reframe. The textbook explanation stops at &quot;capabilities split up root's permissions.&quot; What a senior engineer actually flags is this: a handful of those capabilities are effectively root in disguise. One in particular, called CAP_SYS_ADMIN, is such a broad grab-bag of powerful operations that granting it is barely different from granting full root. So when you see a container or a service running with &quot;just one added capability,&quot; the senior question isn't whether it avoided full root — it's which capability, because one of them barely counts as a restriction at all.</p>
+<p>Think of it like a master key versus a key ring. Full root is the master key that opens every door in the building. Capabilities hand out individual keys — one for the server room, one for the supply closet. Most individual keys only open one door. But a few of those keys were cut sloppily, and they happen to also open the front entrance. Handing one of those out isn't really restricting access, even though it looks like it on the key ring.</p>
+<p>This is exactly why a container running with <code>--cap-add=SYS_ADMIN</code> deserves the same scrutiny as one running fully privileged, even though on paper it looks far more locked down.</p>
+<p>Next time you see a service that &quot;doesn't run as root,&quot; a good follow-up question is simply: which capabilities does it still hold?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Linux capabilities split root's single all-or-nothing privilege into dozens of narrow, independently grantable permissions.</li>
+<li>Not all capabilities are equally narrow — a few, like CAP_SYS_ADMIN, are broad enough to be functionally equivalent to full root.</li>
+<li>&quot;Doesn't run as root&quot; is not the same claim as &quot;runs with minimal privilege&quot; — the capability list is where that distinction actually gets decided.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;A developer tells you their container is secure because it runs as a non-root user. What do you ask next?&quot;</strong></p>
+<p>My answer: I'd ask what Linux capabilities the container still holds, because running as a non-root user and running with minimal privilege are two different claims. A container can drop the root user entirely and still hold a capability like CAP_SYS_ADMIN or CAP_SYS_PTRACE that gives it most of root's real power anyway. I'd want to see the actual capability set — ideally dropped down to nothing, with only the specific ones the application truly needs added back — before I'd call it genuinely low-privilege, not just non-root on paper.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>If you run a Windows server with classic ASP.NET on it, a single web request is now enough for someone to run their own code on that box — no password required. Microsoft shipped fixes for two separate flaws in that same stack on December 8, and they tell two very different stories about how to read a severity score. Two stories today, both out of the same patch, both in the same IIS and ASP.NET stack.</p>
+<p>Start with the headline bug. It's nicknamed NemesIIS, tracked as CVE-2026-142748, and it's a code-injection flaw in classic ASP.NET on the .NET Framework — the older application framework still running on a lot of IIS, or Internet Information Services, servers going back to Windows Server 2012. Microsoft rates it 9.8 out of 10, unauthenticated, one crafted HTTP request away from full code execution. Here's the part worth sitting with: Microsoft's own advisory initially listed exploitation as &quot;less likely.&quot; Within about a day, Acronis, Huntress, and Field Effect were all independently reporting real attacks against internet-facing servers, and Qualys reports CISA added it to its Known Exploited Vulnerabilities catalog on December 9. My take: a vendor's &quot;not yet observed&quot; is a snapshot, not a guarantee — on a 9.8, unauthenticated, single-request bug, you patch on the score and the reachability, not on whether anyone's confirmed an attack yet.</p>
+<p>Which brings us to the second bug from that same day: IIS2Bleed, CVE-2026-145705, a flaw in Windows's HTTP.sys driver. Send it a malformed HTTP/2 request and it leaks a slice of the server's own memory — potentially including the ASP.NET machine key, the secret IIS uses to sign its session data. Steal that key, and you can forge a trusted ViewState payload — the hidden state ASP.NET passes back and forth with a browser — and the server will deserialize it as if it were its own. Microsoft scores this one only 7.5, as an information leak. The researchers who found it call that misleading, because the leak is just step one of a chain that ends in the same unauthenticated code execution as NemesIIS. My read: a CVSS score grades the bug in front of you, not the chain an attacker builds out of it — read what the researchers actually demonstrated before you let the number set your priority.</p>
+<p>So here's the through-line: the same afternoon handed out a 9.8 the vendor initially soft-pedaled and a 7.5 that's really a 9.8 in disguise — in both cases, the score was the start of the homework, not the answer.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748" target="_blank" rel="noopener noreferrer">Microsoft Security Update Guide — CVE-2026-142748</a> (primary)</li>
+<li><a href="https://blog.qualys.com/vulnerabilities-threat-research/2026/12/09/nemesiis-cve-2026-142748-find-and-fix-exploited-asp-net-servers-now" target="_blank" rel="noopener noreferrer">Qualys — NemesIIS (CVE-2026-142748): Find and Fix Exploited ASP.NET Servers Now</a></li>
+<li><a href="https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet" target="_blank" rel="noopener noreferrer">Huntress — Exploitation of NemesIIS (CVE-2026-142748) Targets IIS Servers Running ASP.NET</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/nemesiis-flaw-exposes-microsoft-iis-servers-to-zero-click-attacks" target="_blank" rel="noopener noreferrer">BleepingComputer — NemesIIS flaw exposes Microsoft IIS servers to zero-click attacks</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/windows-iis2bleed-flaw-lets-hackers-steal-aspnet-keys-gain-rce" target="_blank" rel="noopener noreferrer">BleepingComputer — Windows IIS2Bleed flaw lets hackers steal ASP.NET keys, gain RCE</a></li>
+<li><a href="https://orca.security/resources/blog/iis2bleed-windows-http-sys-flaw-chains-memory-leak-into-unauthenticated-rce-on-iis-servers/" target="_blank" rel="noopener noreferrer">Orca Security — IIS2Bleed: Windows HTTP.sys flaw chains memory leak into unauthenticated RCE on IIS servers</a></li>
+<li><a href="https://securityaffairs.com/205069/hacking/iis2bleed-how-an-http-2-crash-in-windows-became-remote-code-execution-on-iis.html" target="_blank" rel="noopener noreferrer">Security Affairs — IIS2Bleed: how an HTTP/2 crash in Windows became remote code execution on IIS</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
