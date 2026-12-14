@@ -48,23 +48,36 @@ console.log("== model answers, replayed through the shell, must score 100% ==");
 ["A", "B"].forEach(v => { const s = session(); questions(v).forEach(q => { q.steps.forEach(s.run); full(key(q) + " (exam variant " + v + ")", s, key(q)); }); });
 
 console.log("== second answers (tasks 7, 8, 13 and 15), in place of the first, must score 100% too ==");
-check("tasks 7, 8, 13 and 15 each carry a second answer, and task 8 a third", X.EXAM.filter(q => q.alt).map(q => q.id).join() === "Q7,Q8,Q13,Q15" && X.EXAM.filter(q => q.alt2).map(q => q.id).join() === "Q8");
+check("tasks 7, 8b, 13 and 15 each carry a second answer, and task 8b a third", X.EXAM.filter(q => q.alt).map(key).join() === "Q7,Q8B,Q13,Q15" && X.EXAM.filter(q => q.alt2).map(key).join() === "Q8B");
 // Task 5 done from the collection of task 4 alone, without the package the task asks for.
 const COLL5 = [{ vim: "timesync.yml", text: "---\n- name: Configure time synchronization\n  hosts: all\n  become: true\n  vars:\n    timesync_ntp_servers:\n      - hostname: 172.25.254.254\n        iburst: true\n  roles:\n    - redhat.rhel_system_roles.timesync\n" }, { sh: "ansible-navigator run timesync.yml -m stdout" }];
 const EXAMPLE5 = "- hosts: \"{{ targets }}\"\n  vars:\n    timesync_ntp_servers:\n      - hostname: 2.pool.ntp.org\n        pool: yes\n        iburst: yes\n  roles:\n    - rhel-system-roles.timesync\n";
 (() => {
   const s = session(), ran = {};
-  questions("A").forEach(q => { const from = s.lines.length; (q.alt || q.steps).forEach(s.run); ran[q.id] = s.lines.slice(from).join("\n"); if (q.alt) full(key(q) + " second answer", s, key(q)); });
+  questions("B").forEach(q => { const from = s.lines.length; (q.alt || q.steps).forEach(s.run); ran[q.id] = s.lines.slice(from).join("\n"); if (q.alt) full(key(q) + " second answer", s, key(q)); });
   says("   task 7, second answer: the block's tasks run under the role's name", ran.Q7, /TASK \[apache : Install packages\]/);
   says("   task 7, second answer: the handler fires", ran.Q7, /RUNNING HANDLER \[apache : Restart httpd\]/);
   check("   task 7, second answer: no failed host, no simulator notice", /PLAY RECAP/.test(ran.Q7) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(ran.Q7), ran.Q7);
   (() => {
     const r = session(); let o = "";
-    questions("A").forEach(q => { const from = r.lines.length; (q.alt2 || q.steps).forEach(r.run); if (q.alt2) { o = r.lines.slice(from).join("\n"); full(key(q) + " third answer", r, key(q)); } });
-    says("   task 8, third answer: the balancer role is included on serverd only", o, /TASK \[Include the balancer role\][^]*?skipping: \[servera\]/);
-    check("   task 8, third answer: no failed host, no simulator notice", /PLAY RECAP/.test(o) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(o), o);
+    questions("B").forEach(q => { const from = r.lines.length; (q.alt2 || q.steps).forEach(r.run); if (q.alt2) { o = r.lines.slice(from).join("\n"); full(key(q) + " third answer", r, key(q)); } });
+    says("   task 8b, third answer: the balancer role is included on serverd only", o, /TASK \[Include the balancer role\][^]*?skipping: \[servera\]/);
+    check("   task 8b, third answer: no failed host, no simulator notice", /PLAY RECAP/.test(o) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(o), o);
   })();
-  check("   task 8, second answer: no failed host, no simulator notice", /PLAY RECAP/.test(ran.Q8) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(ran.Q8), ran.Q8);
+  (() => {
+    const r = session(); let o = "";
+    questions("B").forEach(q => { const from = r.lines.length; q.steps.forEach(r.run); if (q.id === "Q8") o = r.lines.slice(from).join("\n"); });
+    says("   task 8b, first answer: the firewall port is opened on serverd only", o, /TASK \[Allow port 80\/tcp on the balancers\][^]*?skipping: \[servera\]/);
+    says("   task 8b, first answer: the balancer role is included on serverd only", o, /TASK \[Apply the balancer role to the balancers\][^]*?skipping: \[servera\]/);
+    check("   task 8b, first answer: no failed host, no simulator notice", /PLAY RECAP/.test(o) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(o), o);
+    const a = replay("A"); full("   task 8a's answer meets task 8a", a, "Q8A");
+    miss("   task 8a's answer does not meet task 8b: it is two plays, neither on all hosts", a, "Q8B", /all hosts/);
+    miss("   task 8a's answer does not meet task 8b: it has no back-end list", a, "Q8B", /haproxy_backend_servers/);
+    full("   task 8b's answer also meets task 8a", r, "Q8A");
+    const w = replay("B", { Q8: edit("roles.yml", t => t.replace("172.25.250.12", "172.25.250.21")) });
+    miss("   task 8b with a wrong address for serverc", w, "Q8B", /haproxy_backend_servers/);
+  })();
+  check("   task 8b, second answer: no failed host, no simulator notice", /PLAY RECAP/.test(ran.Q8) && !/failed=[1-9]|FAILED!|^sim:|ERROR!/m.test(ran.Q8), ran.Q8);
   const first5 = (() => { const r = session(); let o = ""; questions("A").forEach(q => { const from = r.lines.length; q.steps.forEach(r.run); if (q.id === "Q5") o = r.lines.slice(from).join("\n"); }); return o; })();
   says("   task 5: the copied system role runs under its package name", first5, /TASK \[rhel-system-roles\.timesync : Generate chrony\.conf file\]/);
   says("   task 5: every node reads back the server line the role wrote", first5, /serverd \| CHANGED \| rc=0 >>\nserver 172\.25\.254\.254 iburst/);
@@ -220,7 +233,7 @@ full("Q3 two plays targeted by hosts:", s, "Q3");
 full("Q7 hand-made role: vars file, handler, include_role + when", s, "Q7");
 says("   the handler runs for the hosts that changed", s.lines.join("\n"), /RUNNING HANDLER \[apache : restart httpd\]/);
 full("Q11 single task with a Jinja conditional", s, "Q11");
-full("Q8 two plays on all hosts with include_role and when", s, "Q8");
+full("Q8a two plays on all hosts with include_role and when", s, "Q8A");
 full("Q9B still passes in that session", s, "Q9B");
 full("Q16 curl -o, decrypt, then encrypt with the new password", s, "Q16");
 
@@ -305,15 +318,15 @@ console.log("== sandbox mode and graded mode, driven through the page's own inte
     check("the switch turns graded mode on and hides Jump in and Reset sandbox", run("store.mode") === "graded" && els.jumpbtn.hidden && els.resetall.hidden && /on$/.test(els.gradebtn.textContent));
     check("no task opens before the attempt is started", (run("goQuestion(3)"), run("state.cur")) === -1 && run("store.exam") === null);
     run("startExam()");
-    check("a graded attempt draws one version of task 9 and leaves the other out", run("examTasks().length") === 16 && /^[AB]$/.test(run("store.exam.variant")) && run("examTasks().filter(q => q.id === 'Q9').length") === 1 && run("examTasks().filter(q => q.id === 'Q9').map(taskNo).join()") === "9");
-    check("   Next and Previous step over the version that was not drawn, and it cannot be opened", (() => { const out = run("QUESTIONS.findIndex(q => !inExam(q))"), a = run("QUESTIONS.findIndex(q => q.id === 'Q8')"), b = run("QUESTIONS.findIndex(q => q.id === 'Q10')"); run("goQuestion(" + a + "); goQuestion(" + out + ")"); return run("state.cur") === a && run("step(" + a + ", 1)") !== out && run("step(" + b + ", -1)") !== out && run("step(" + a + ", 1)") < b; })());
+    check("a graded attempt draws one version of tasks 8 and 9, the same letter for both, and leaves the others out", run("examTasks().length") === 16 && /^[AB]$/.test(run("store.exam.variant")) && run("examTasks().filter(q => q.variant).map(taskNo).join()") === "8,9" && run("examTasks().filter(q => q.variant).every(q => q.variant === store.exam.variant)"));
+    check("   Next and Previous step over the versions that were not drawn, and they cannot be opened", (() => { const outs = run("QUESTIONS.map((q, i) => inExam(q) ? -1 : i).filter(i => i >= 0)"), a = run("QUESTIONS.findIndex(q => q.id === 'Q7')"), b = run("QUESTIONS.findIndex(q => q.id === 'Q10')"); run("goQuestion(" + a + ")"); outs.forEach(o => run("goQuestion(" + o + ")")); const walk = []; for (let i = run("step(" + a + ", 1)"); i < b; i = run("step(" + i + ", 1)")) walk.push(i); const back = []; for (let i = run("step(" + b + ", -1)"); i > a; i = run("step(" + i + ", -1)")) back.push(i); return outs.length === 2 && run("state.cur") === a && walk.length === 2 && back.length === 2 && !walk.concat(back).some(i => outs.indexOf(i) >= 0); })());
     check("starting gives a bare system of its own and a full clock", run("store.exam.left") === 240 * 60000 && !run("!!fsIsFile(store.env, '/home/student/sandbox-file')") && blank() && !els.endbtn.hidden && els.timeleft.textContent === "4:00:00");
     check("Jump in does nothing in graded mode, even if it was left on", (run("store.jump = true; goQuestion(5)"), blank()) && run("state.cur") === 5);
     check("a task page in a running attempt offers no answer, no set-up and no check", (run("checkWork(QUESTIONS[5]); completePrev(QUESTIONS[5])"), blank()) && !/ansbtn|prepbtn|resetbtn|chkbtn|donebtn|answerbox|reslist/.test(els.stage.innerHTML) && /GRADED MODE/.test(els.stage.innerHTML));
     run("store.jump = false; QUESTIONS.forEach(q => applySteps(q))");
     run("setMode('sandbox')");
     check("switching back returns the sandbox as it was left, untouched by the attempt", run("store.mode") === "sandbox" && run("!!fsIsFile(store.env, '/home/student/sandbox-file')") && blank() && els.endbtn.hidden);
-    check("   and the sandbox lists both versions of task 9 again", run("examTasks().length") === 17 && run("QUESTIONS.filter(q => q.id === 'Q9').map(taskNo).join()") === "9a,9b");
+    check("   and the sandbox lists both versions of tasks 8 and 9 again", run("examTasks().length") === 18 && run("QUESTIONS.filter(q => q.variant).map(taskNo).join()") === "8a,8b,9a,9b");
     check("   and both systems are written to storage", (run("persistNow()"), (() => { const s = JSON.parse(saved[run("LS_KEY")]); return s.mode === "sandbox" && !!s.alt && !!s.alt.env.fs && !!s.exam && !s.exam.done; })()));
     run("setMode('graded')"); run("finishExam(false)");
     check("ending the attempt grades every task once: the model answers score 100", run("store.exam.done") === true && Math.abs(pct() - 100) < 1e-9 && run("examScore().full") === 16, String(pct()));

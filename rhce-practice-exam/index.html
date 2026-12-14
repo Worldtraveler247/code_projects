@@ -6,7 +6,7 @@
 <title>EX294 Practice Exam — Any Task in a Terminal, Sandbox or Graded</title>
 <meta name="description" content="EX294 practice on the 16 tasks of the practice exam, in a simulated control-node terminal: open any task, work it at your own pace, and check it against its requirements. A graded mode adds a 240-minute clock and a score.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-atK7v4ZD1MriLuJdDh6Mcqxb8W6HIUGx72u3qsGhKWM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dvzUpYwRCTRrSfX95RRCaB8tHRfgQ8GJglQz/SYRcpk=' 'sha256-8McCJLREPQUKKvGN9s/46DhP91jquPvQGQ2SbkBO9eI=' 'sha256-SfYOAZB503yO7GdK1l4xAd2YSEBr49WIx2GuEpODXlM='; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <script data-theme-init>
 try { var t = localStorage.getItem("rhce-exam-theme"); document.documentElement.dataset.theme = t === "dark" || t === "light" ? t : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (e) { document.documentElement.dataset.theme = "light"; }
 </script>
@@ -1068,7 +1068,7 @@ collections:
     - apache
 ` }, NAVRUN("role.yml")] },
 
-{ id: "Q8", title: "Create the playbook roles.yml",
+{ id: "Q8", variant: "A", title: "Create the playbook roles.yml",
   files: [{ path: P("roles.yml"), lang: "yaml" }],
   spec: `<p>a) Create a playbook called <code>/home/student/ansible/roles.yml</code></p><p>The playbook contains a play that runs on hosts in the balancers host group and uses the balancer role.</p><p>This role configures a service to load balance web server requests between hosts in the webservers host group.</p><p>When implemented, browsing to hosts in the balancers host group (for example <code>http://serverd.lab.example.com</code>) should produce the following output:</p><pre>Welcome to serverb.lab.example.com on 172.25.250.11</pre><p>Reloading the browser should return output from the alternate web server</p><pre>Welcome to serverc.lab.example.com on 172.25.250.12</pre><p>b) The playbook contains a play that runs on hosts in the webservers host group and uses the phpinfo role.</p><p>When implemented, browsing to hosts in the webservers host group with the URL <code>/hello.php</code> should produce the following output:</p><pre>Hello PHP World from FQDN</pre><p>where FQDN is the fully qualified domain name of the host.</p><p>For example, browsing to <code>http://serverb.lab.example.com/hello.php</code>, should produce the following output:</p><pre>Hello PHP World from serverb.lab.example.com</pre><p>along with various details of the PHP configuration including the version of PHP that is installed.</p><p>Similarly, browsing to <code>http://serverc.lab.example.com/hello.php</code>, should produce the following output:</p><pre>Hello PHP World from serverc.lab.example.com</pre><p>along with various details of the PHP configuration including the version of PHP that is installed.</p>`,
   checks: [
@@ -1089,6 +1089,62 @@ collections:
   become: true
   roles:
     - balancer
+` }, NAVRUN("roles.yml")] },
+
+{ id: "Q8", variant: "B", title: "Create the playbook roles.yml",
+  files: [{ path: P("roles.yml"), lang: "yaml" }],
+  spec: `<p>Create a playbook called <code>/home/student/ansible/roles.yml</code> as follows:</p><ul><li>The playbook runs on all hosts</li><li>The <code>haproxy_backend_servers</code> variable in the <code>vars</code> section holds the names and IP addresses of serverb and serverc</li><li>The balancer role is applied only on hosts in the balancers host group</li><li>The phpinfo role is applied only on hosts in the webservers host group</li></ul><p>Requesting a host in the balancers host group (for example <code>http://serverd.lab.example.com</code>) should produce the following output:</p><pre>Welcome to serverb.lab.example.com on 172.25.250.11</pre><p>Reloading the browser should return output from the alternate web server</p><pre>Welcome to serverc.lab.example.com on 172.25.250.12</pre><p>Requesting <code>/hello.php</code> on a host in the webservers host group should produce the line below, with the fully qualified domain name of that host, along with various details of the PHP configuration including the version of PHP that is installed. For example, <code>http://serverb.lab.example.com/hello.php</code> should produce:</p><pre>Hello PHP World from serverb.lab.example.com</pre>`,
+  checks: [
+    ckShape("roles.yml"),
+    { msg: "Every play in the playbook runs on all hosts", fn: c => { const ps = plays(D(c, "roles.yml")); return ps.length > 0 && ps.every(p => sameSet(hostSet(p.hosts), HOSTS)); } },
+    { msg: "haproxy_backend_servers in the vars section gives a name and an address for each of serverb (172.25.250.11) and serverc (172.25.250.12)", fn: c => plays(D(c, "roles.yml")).some(p => { const l = isObj(p.vars) ? p.vars.haproxy_backend_servers : null; return Array.isArray(l) && ["172.25.250.11", "172.25.250.12"].every(ip => l.some(e => isObj(e) && e.name && String(e.address || "").split(":")[0] === ip)); }) },
+    { msg: "The balancer role is applied to the hosts in the balancers group, and to no others", fn: c => roleUses(D(c, "roles.yml")).some(r => r.name === "balancer" && sameSet(r.hosts, ["serverd"])) },
+    { msg: "The phpinfo role is applied to the hosts in the webservers group, and to no others", fn: c => roleUses(D(c, "roles.yml")).some(r => r.name === "phpinfo" && sameSet(r.hosts, ["serverb", "serverc"])) },
+    ckRoot("roles.yml"), ckRun("roles.yml")
+  ],
+  steps: [{ vim: "roles.yml", text: `---
+- name: Deploy the load balancer and the PHP information page
+  hosts: all
+  become: true
+  vars:
+    haproxy_backend_servers:
+      - name: serverb.lab.example.com
+        address: 172.25.250.11
+        port: 80
+      - name: serverc.lab.example.com
+        address: 172.25.250.12
+        port: 80
+  tasks:
+    - name: Install firewalld on the balancers
+      ansible.builtin.dnf:
+        name: firewalld
+        state: present
+      when: inventory_hostname in groups['balancers']
+
+    - name: Start and enable firewalld on the balancers
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: true
+      when: inventory_hostname in groups['balancers']
+
+    - name: Allow port 80/tcp on the balancers
+      ansible.posix.firewalld:
+        port: 80/tcp
+        permanent: true
+        immediate: true
+        state: enabled
+      when: inventory_hostname in groups['balancers']
+
+    - name: Apply the balancer role to the balancers
+      ansible.builtin.include_role:
+        name: balancer
+      when: inventory_hostname in groups['balancers']
+
+    - name: Apply the phpinfo role to the web servers
+      ansible.builtin.include_role:
+        name: phpinfo
+      when: inventory_hostname in groups['webservers']
 ` }, NAVRUN("roles.yml")],
   alt: [{ vim: "roles.yml", text: `---
 - name: Including Roles
@@ -3187,7 +3243,7 @@ function syntaxSync(fi){
 // terminal scrollback and any file open in the editor.
 const LS_KEY = "rhce-exam5-v1", PAGE_NAME = "EX294 Practice Exam", LOGIN_FROM = "172.25.250.254", SCROLL_MAX = 700;
 const EDITOR = { lang: "text" };
-const QUESTIONS = EXAM.slice(); // both versions of task 9 are offered
+const QUESTIONS = EXAM.slice(); // both versions of tasks 8 and 9 are offered
 let activeFile = 0;
 const state = { cur: -1, hidx: -1, hsave: "" };
 // A session is one system and what is on screen for it. The store holds the live session in the five
@@ -3206,7 +3262,7 @@ if (!store.exam || typeof store.exam !== "object" || typeof store.exam.left !== 
 function graded(){ return store.mode === "graded"; }
 function running(){ return graded() && !!store.exam && !store.exam.done; }
 function resultOf(q){ return graded() && store.exam && store.exam.done ? store.exam.results[taskKey(q)] || { res: [], notes: [], got: 0, of: 1 } : null; }
-// A graded attempt draws one of the two versions of task 9, as the exam gives one. The sandbox offers both.
+// Tasks 8 and 9 have two versions each. A graded attempt draws version A or version B of both, as the exam gives one. The sandbox offers all four.
 function inExam(q){ return !q.variant || !graded() || q.variant === (store.exam && store.exam.variant || "A"); }
 function examTasks(){ return QUESTIONS.filter(inExam); }
 function step(i, d){ let j = i + d; while (j >= 0 && j < QUESTIONS.length && !inExam(QUESTIONS[j])) j += d; return j; }
@@ -3471,7 +3527,7 @@ const ABOUT_HTML = "<p><b>What this is.</b> The 16 tasks of the EX294 practice e
   + "<p><b>The terminal.</b> It understands <code>cd</code>, <code>ls</code>, <code>tree</code>, <code>mkdir</code>, <code>cat</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, <code>touch</code>, <code>echo&nbsp;&gt;</code>, <code>wget</code>, <code>curl</code> and the <code>ansible</code> commands. <code>vim&nbsp;FILE</code> opens an editor: press <kbd>Esc</kbd> and type <code>:wq</code> to write and quit, as in Vim, but the editor is not modal and has no other Vim commands. You may copy and paste.</p>"
   + "<p><b>What is simulated.</b> No Ansible runs anywhere. When you run a playbook, the page parses your files and prints what Ansible would print: syntax errors, unknown modules and roles, wrong arguments, missing privilege escalation, unreachable hosts, and a play recap. A condition on a fact the simulator does not model is treated as true. In sandbox mode it tells you whether a task meets its requirements only when you press <b>Check my work</b>. A line that starts with <code>sim:</code> marks a place where this terminal differs from the real tool, and a line that starts with <code>sandbox:</code> comes from the buttons above.</p>"
   + "<p><b>Task 5.</b> It asks for the RHEL system roles packages, so it is graded on <code>rhel-system-roles</code> being installed with <code>dnf</code>. The answer does that as root, copies the timesync role and its example playbook into the project, and hands both to <code>student</code>. <code>timesync.yml</code> then opens holding the package's example, and it has to be edited to meet the task before it passes. For this, <code>su -</code> takes any password, files that root creates in the home directory belong to root until <code>chown</code> hands them over, and the ad hoc command module answers for <code>chronyc sources</code> and <code>/etc/chrony.conf</code> only. The package version and the contents of <code>chrony.conf</code> are stand-ins.</p>"
-  + "<p><b>Second answers.</b> Tasks 7, 13 and 15 show two answers under <b>Reveal answer</b>, and task 8 shows three; any of them passes. The second and third answers to task 8 come from a course lab: one play on all hosts that applies each role under a condition, with the web servers listed by name and address in <code>haproxy_backend_servers</code>. The roles this page installs in task 6 find the web servers from the inventory group and do not read that variable or <code>php_packages</code>; a role that does read them gets the addresses of serverb and serverc as every other task gives them. The second answer to task 7 is a study aid: the same role, with <code>roles/apache/tasks/main.yml</code> written as one named block that carries its own variables, and the handler in <code>handlers/main.yml</code>. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
+  + "<p><b>Second answers.</b> Tasks 7, 13 and 15 show two answers under <b>Reveal answer</b>, and task 8b shows three; any of them passes. Task 8 has two versions. Task 8a is the task as first written: two plays, one for each host group. Task 8b is the form a course lab gives it: one play on all hosts that applies each role under a condition, with the web servers listed by name and address in <code>haproxy_backend_servers</code>. Its three answers differ in how the roles are applied and in which hosts get the firewall tasks. The roles this page installs in task 6 find the web servers from the inventory group and do not read that variable or <code>php_packages</code>; a role that does read them gets the addresses of serverb and serverc as every other task gives them. The second answer to task 7 is a study aid: the same role, with <code>roles/apache/tasks/main.yml</code> written as one named block that carries its own variables, and the handler in <code>handlers/main.yml</code>. The second answers to tasks 13 and 15 were written in a course lab whose exam server is <code>10.1.10.121</code>, so that address serves the same files here and task 13 accepts a download from it as well as from the address in the task. On that server <code>hwreport.empty</code> holds bare labels (<code>Inventory host name</code> and so on) in place of the <code>HOST=</code> style keys. <code>user_list.yml</code> gives each user a <code>username</code> and a <code>uid</code> next to <code>name</code>, so a playbook may use either key. Both answers to task 13 now show the address in the task; the second answer's <code>regexp</code> lines are written for the bare labels of the lab server's copy. On the real exam, read the file you download and use the keys it has.</p>"
   + "<p><b>Passwords.</b> The vault passwords in these tasks are practice values. Do not type a real password anywhere on this page: your work is stored unencrypted in this browser.</p>";
 const GRADED_NOTE = "<p><b>Graded mode.</b> When you want a score, turn on the <b>Graded mode</b> switch in the top bar. It opens the same tasks on a fresh system of its own, with a clock of 240 minutes and none of the help above, and grades every task when the attempt ends. Turn the switch off to come back here. Each mode keeps its own files, terminal and managed nodes, so you can move between the two without losing either.</p>";
 function renderAbout(){
@@ -3605,7 +3661,7 @@ function resultHtml(r, head){
 function renderExamIntro(){
   const on = !!store.exam;
   let h = "<div class='crumb'>GRADED MODE</div><h1>" + PAGE_NAME + ": graded attempt</h1><div class='spec'>"
-    + "<p><b>What this is.</b> The same " + examTasks().length + " tasks, on a fresh system of its own, against a clock of 240 minutes, with a score at the end. Task 9 has two versions, and an attempt draws one of them when it starts, as the exam gives you one. Your sandbox work is kept apart and is waiting when you turn the <b>Graded mode</b> switch off.</p>"
+    + "<p><b>What this is.</b> The same " + examTasks().length + " tasks, on a fresh system of its own, against a clock of 240 minutes, with a score at the end. Tasks 8 and 9 have two versions each, and an attempt draws version A or version B of both when it starts, as the exam gives you one. Your sandbox work is kept apart and is waiting when you turn the <b>Graded mode</b> switch off.</p>"
     + "<p><b>Conditions.</b> There are no answers, no set-up buttons and no Jump in. The system starts bare, and later tasks build on earlier ones, so work them in order unless you know what a task depends on. You may copy and paste, as in a real terminal.</p>"
     + "<p><b>The clock.</b> It runs whenever this page is open with graded mode on. Turning graded mode off, or closing the page, stops the clock, and it carries on from the same place when you come back. The attempt ends when you press <b>End and grade</b> in the top bar, twice, or when the time runs out.</p>"
     + "<p><b>How it is graded.</b> Nothing is graded while you work. When the attempt ends, every task is graded once, on the system as it stands: the files on the control node, what has been run, and what your runs did to the managed nodes. A playbook that was never run, or that was changed after its last run, does not count as run. Your YAML is parsed and judged on what it would do: which hosts it reaches, which module it calls, and with which arguments. Short module names and fully qualified names both pass.</p>"
