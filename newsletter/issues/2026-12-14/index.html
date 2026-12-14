@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Monday, December 14, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 14, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Monday, December 14, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Harden Every System Image to a DISA STIG or CIS Benchmark Baseline</h2>
+        
+            <h3>The Advice</h3>
+            <p>Harden every system image against a published baseline — a DISA STIG or a CIS Benchmark — before it ever reaches production, and prove compliance with an automated scan, not a checklist someone eyeballed once.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A freshly installed operating system is not a secure one. Default installs ship with services running that nobody uses, permissive file permissions, and settings tuned for compatibility, not security. Every one of those defaults is a door an attacker doesn't have to pick a lock to walk through — they just have to find it open. This is the failure class CISA and incident responders describe again and again: a breach that didn't need a zero-day exploit because a basic, well-documented misconfiguration was sitting there unaddressed. A published hardening baseline — DISA's Security Technical Implementation Guides (STIGs) for defense and federal systems, or the CIS Benchmarks for almost everything else — exists precisely to close those doors before an attacker finds them, and both are built from the same underlying idea NIST codifies in SP 800-53's configuration management control: define a secure baseline, then enforce it everywhere, not just on the systems someone remembers to lock down.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Pick one baseline per platform.</strong> DISA STIG for anything touching DoD or federal work, CIS Benchmark otherwise. Pull it from the authoritative source — DISA's Cyber Exchange or CIS directly — not a secondhand blog summary.</li>
+<li><strong>Bake it into the build, not the deployment.</strong> Use tooling like the SCAP Security Guide with OpenSCAP, Ansible, or a pre-hardened image builder so every new system starts compliant instead of being hardened by hand after it's already running.</li>
+<li><strong>Scan before you remediate.</strong> Run an automated SCAP evaluation (<code>oscap xccdf eval</code>) against the live system and generate a scored report. Know your actual compliance percentage before you start flipping settings — a default Linux install often scores far below 100% out of the box.</li>
+<li><strong>Document exceptions, don't silently skip them.</strong> Some checks will break a real application. Approve a tailored exception with a compensating control instead of just leaving the check failing and unexplained.</li>
+<li><strong>Verify on a schedule, not once.</strong> Re-scan after every major patch, config change, and on a recurring cadence. A baseline that was compliant at launch and never checked again isn't a control — it's a snapshot. The scan output, with its pass/fail detail per rule, is your proof, not the fact that someone ran the hardening script a year ago.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;This will break our applications and slow down every release.&quot; The senior-engineer rebuttal: nobody is suggesting you auto-remediate straight into production. Scan first, review the diff in a non-production environment, and formally document any setting you can't apply as a tailored exception with a compensating control. The point isn't hitting 100% on day one — it's having a measured, improving compliance score instead of an unknown one, and a paper trail for every deviation instead of silence.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://public.cyber.mil/stigs/downloads/" target="_blank" rel="noopener noreferrer">DISA Cyber Exchange — STIGs Document Library / Downloads</a></li>
+<li><a href="https://access.redhat.com/compliance/disa-stig" target="_blank" rel="noopener noreferrer">Red Hat — DISA STIG Compliance (SCAP Security Guide, OpenSCAP scanning and remediation)</a></li>
+<li><a href="https://www.cisecurity.org/cybersecurity-tools/mapping-compliance/mapping-and-compliance-with-the-cis-benchmarks" target="_blank" rel="noopener noreferrer">CIS — Mapping and Compliance with the CIS Benchmarks</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Service Control Policies Are a Ceiling, Not a Grant</h2>
+        
+            
+            <p>Let's talk about one of the more common misunderstandings in AWS access control: the Service Control Policy, or SCP. If a company has set up AWS Organizations — the feature that lets many AWS accounts be managed under one umbrella — SCPs are probably already in play somewhere. The plain-English version: an SCP is a policy attached at the organization or account level that sets the outer limit on what's allowed in that account. Here's the part that trips people up. An SCP never grants anyone permission to do anything. It only takes permissions away.</p>
+<p>Why does that matter in production? Because teams regularly attach an SCP that explicitly allows a service, expecting that to unlock access, and then can't figure out why nobody can still use it. The reason is that someone's real permission in AWS is the overlap — the intersection — between what the SCP allows and what their own IAM policy grants. IAM, short for Identity and Access Management, is the system that actually hands out permissions to people and services. If the SCP says yes but the IAM policy never granted that action, the answer is still no. The SCP set the ceiling; it never put a key in anyone's hand.</p>
+<p>The senior take here is to treat an SCP strictly as a guardrail, never as a shortcut. A junior engineer troubleshooting a mysterious access denied almost always starts in IAM, assumes the SCP is just a formality, and burns an hour before discovering an account-wide SCP has been silently blocking an entire service the whole time. A senior engineer checks the SCP first, specifically for deny statements, because SCPs apply org-wide and are far more likely to be the invisible wall nobody remembers exists.</p>
+<p>Think of it like a building's master key system. The landlord's master policy decides which floors any key in that building could ever possibly open, no matter whose key it is. An individual's own office key still has to be cut separately to open their specific door. Even a perfectly cut key does nothing if the landlord's master policy already locked that floor down entirely.</p>
+<p>A good way to open this with a teammate: next time an API call mysteriously fails with access denied even though the IAM policy looks perfect, ask — have we checked what the SCP allows at the account level, before we touch IAM at all?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>A Service Control Policy can only remove permissions from an AWS account, never grant them — actual access still has to come from IAM.</li>
+<li>Effective permissions inside an AWS Organization are the intersection of the SCP ceiling and the IAM grant, not either one alone.</li>
+<li>SCPs matter most as a blast-radius control, because they're the one guardrail that still holds even when an IAM policy inside the account turns out to be overly permissive.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If an IAM policy explicitly allows an action, but the call still gets denied, walk me through how you'd figure out why.&quot;</strong></p>
+<p>My answer: I'd check the Service Control Policy at the account and organizational-unit level first, since SCPs apply above IAM and silently override it without ever showing up inside the IAM policy itself. If the SCP has an explicit deny, or simply never allows that action, that's the answer, because effective permissions are always the intersection of the SCP ceiling and the IAM grant. I'd only move on to session policies or resource-based policies once I'd ruled the SCP out.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>One day. That's how long it took attackers to weaponize a hole in a tool thousands of engineering teams use to build and ship their code. If your organization runs that tool, a critical bug patched this month put the system that builds and deploys everything you ship at risk, with zero credentials required. Two stories today: a build-server break-in that moved from patch to active attack almost overnight, and a firewall flaw that can force your network perimeter offline on command.</p>
+<p>Start with the build server. JetBrains disclosed CVE-2026-136858 on December 2nd, a critical authentication bypass in TeamCity On-Premises, the self-hosted version of its CI/CD platform — CI/CD standing for continuous integration and continuous delivery, the automated system that compiles, tests, and ships your code. JetBrains rated it 9.1 out of 10. Here's the mechanism: anyone who can reach your TeamCity server over the network, no account and no password needed, can impersonate a real build agent, one of the machines that actually runs your build jobs, and from there pull secrets and access tokens straight out of your pipeline. When JetBrains published the fix, they said they hadn't seen it exploited. According to the security firm watchTowr, that changed within about a day, when its honeypot network caught live exploitation attempts. CISA, the Cybersecurity and Infrastructure Security Agency, added it to its Known Exploited Vulnerabilities catalog on December 10th. My take: a build server isn't just another machine on the network. It holds the keys to everything your organization ships, which is exactly why attackers go there first.</p>
+<p>Turning to Palo Alto Networks. CVE-2026-0342 sits in how PAN-OS, the operating system running Palo Alto's firewalls, checks the cryptographic signature on SAML messages during single sign-on. SAML, short for Security Assertion Markup Language, is the protocol one system uses to vouch for your identity to another. Get that signature check wrong, and a crafted SAML message can push the firewall into a reboot loop and strand it in maintenance mode, on demand, according to Palo Alto's own advisory. Palo Alto confirms attackers are already testing this against unpatched devices. Canada's Centre for Cyber Security flagged it on December 10th, and CISA gave federal agencies until December 24th to patch. My read: this one's denial-of-service, not takeover, but when the device in question sits between your network and the internet, taking it offline on command is damage enough on its own.</p>
+<p>Through-line: this week's two worst bugs both hit the systems you trust to control everything else, your build pipeline and your network perimeter.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://thehackernews.com/2026/12/critical-jetbrains-teamcity-flaw-lets.html" target="_blank" rel="noopener noreferrer">Critical JetBrains TeamCity Flaw Lets Attackers Hijack Build Agents (The Hacker News)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/critical-jetbrains-teamcity-flaw-exploited-to-hijack-build-agents" target="_blank" rel="noopener noreferrer">Critical JetBrains TeamCity flaw exploited to hijack build agents (BleepingComputer)</a></li>
+<li><a href="https://www.helpnetsecurity.com/2026/12/03/teamcity-vulnerability-cve-2026-136858-fixed" target="_blank" rel="noopener noreferrer">Critical TeamCity flaw lets unauthenticated attackers pose as build agents, grab secrets (CVE-2026-136858) (Help Net Security)</a></li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/jetbrains-security-advisory-av26-752" target="_blank" rel="noopener noreferrer">JetBrains security advisory (AV26-752) (Canadian Centre for Cyber Security)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/new-palo-alto-networks-pan-os-flaw-actively-targeted-in-attacks" target="_blank" rel="noopener noreferrer">New Palo Alto Networks PAN-OS flaw actively targeted in attacks (BleepingComputer)</a></li>
+<li><a href="https://www.csoonline.com/article/4259711/palo-alto-networks-fixes-actively-exploited-flaw-in-pan-os-firewalls.html" target="_blank" rel="noopener noreferrer">Palo Alto Networks fixes actively exploited flaw in PAN-OS firewalls (CSO Online)</a></li>
+<li><a href="https://thehackernews.com/2026/12/palo-alto-networks-warns-of-exploited.html" target="_blank" rel="noopener noreferrer">Palo Alto Networks warns of exploited PAN-OS vulnerability (The Hacker News)</a></li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/palo-alto-networks-security-advisory-av26-1253" target="_blank" rel="noopener noreferrer">Palo Alto Networks security advisory (AV26-1253) (Canadian Centre for Cyber Security)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
