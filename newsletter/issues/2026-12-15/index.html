@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Tuesday, December 15, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 15, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Tuesday, December 15, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>ESLint-Prettier npm Supply Chain Compromise</h2>
+        
+            
+            <p>Here's a supply chain attack that didn't start with a coding mistake at all — it started with a stolen password. In July 2025, the maintainer behind several of the most widely used JavaScript code-formatting tools got phished, and that one stolen credential let an attacker publish malware straight into packages that get installed millions of times a week.</p>
+<p>Here's how it actually happened. The maintainer, who goes by JounQin, received an email that looked like it came from npm's own support team, warning about a login issue. The link in that email led to a lookalike website — npnjs dot com, one letter off from the real npmjs dot com — designed to harvest his login credentials. Once the attacker had those credentials, they didn't need to find a bug in any code. They simply logged in and published new, malicious versions of packages he maintained: eslint-config-prettier, eslint-plugin-prettier, synckit, and a couple of their smaller dependencies. Those malicious versions carried an install script that tried to run a file called node-gyp-dot-D-L-L on Windows machines the moment the package was installed — before a developer had even opened their editor.</p>
+<p>Here's the root cause in plain terms. This wasn't a vulnerability in a line of code; it was a identity failure. An attacker impersonated a trusted sender convincingly enough to walk away with a real publishing credential, and the npm registry had no additional check standing between that stolen credential and millions of installs going out the door.</p>
+<p>So what held, and what a senior engineer would flag as the reason this stayed a scare rather than a catastrophe: the maintainer noticed the unauthorized activity, revoked the compromised token, and worked with npm's support team to pull the malicious versions and mark them deprecated — all within roughly a day of publication. The payload itself only executed against Windows, so the blast radius on Linux and macOS development and build machines was limited by the attacker's own narrow targeting, not by any defense anyone had built. GitHub's own advisory database and the National Vulnerability Database both now carry a public record of exactly which versions were affected, so any team checking their dependency tree against that record can confirm in minutes whether they were exposed.</p>
+<p>So here's what a senior engineer would change about how their team works after a case like this: stop treating &quot;can this package be installed safely&quot; and &quot;can this maintainer's account be taken over&quot; as separate questions — they're the same question, because an attacker doesn't need a vulnerability if they can just log in as the person who ships the code. On a Linux build server, that means running dependency installs with install scripts disabled by default, and pinning exact package versions with a checked-in lockfile and verified checksums, so that a compromised maintainer account can't silently swap in a new version the next time a build pulls dependencies.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>July 2025 (exact date not published)</td>
+<td>A phishing email impersonating npm support is sent to maintainer JounQin, linking to a lookalike domain, npnjs[.]com, instead of the real npmjs.com</td>
+</tr>
+<tr>
+<td>July 18, 2025</td>
+<td>Attacker uses the harvested credentials/token to publish malicious versions of eslint-config-prettier (8.10.1, 9.1.1, 10.1.6, 10.1.7), eslint-plugin-prettier (4.2.2, 4.2.3), synckit (0.11.9), @pkgr/core (0.2.8), and napi-postinstall (0.3.1)</td>
+</tr>
+<tr>
+<td>July 18–19, 2025</td>
+<td>Security vendors (Socket, Snyk, StepSecurity) detect and publish independent write-ups flagging the anomalous publishes and the embedded install-time payload</td>
+</tr>
+<tr>
+<td>July 19, 2025</td>
+<td>GitHub Advisory Database publishes GHSA-f29h-pxvx-f335 (CVE-2025-54313), &quot;Embedded Malicious Code&quot; in the affected packages; NVD publishes the corresponding CVE-2025-54313 record</td>
+</tr>
+<tr>
+<td>July 19, 2025</td>
+<td>JounQin confirms the compromise publicly, revokes the stolen npm token, rotates credentials, deprecates the malicious versions, and works with npm support to remove them from the registry</td>
+</tr>
+<tr>
+<td>Following days (July 2025)</td>
+<td>Fixed versions ship — eslint-config-prettier 8.10.2, 9.1.2, and 10.1.8 — and downstream advisories (Red Hat, GitLab Advisory Database, Tenable, Rapid7) republish the CVE record for dependency-scanning tools</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: available public reporting does not give an exact publish timestamp for the initial phishing email, only that it preceded the July 18 malicious publish. Reporting is consistent on the affected-version list and the Windows-only payload behavior across GitHub's advisory, Snyk, and Socket.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A phishing email impersonating npm support successfully harvested a maintainer's login credentials via a lookalike domain, with no phishing-resistant second factor stopping the takeover</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>2</td>
+<td>No organizational security-awareness process is documented as having flagged the lookalike npnjs[.]com domain to the maintainer before he entered credentials</td>
+<td>AT-2 — Security Awareness Training</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The npm registry accepted and distributed new package versions published under a hijacked account with no additional integrity check (such as provenance attestation or a publish-time anomaly review) catching the sudden, unreviewed version bump</td>
+<td>SR-3 — Supply Chain Risk Management (Supply Chain Controls and Processes)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The malicious install script executed automatically on install with no verification that the published code matched any reviewed source, allowing an unreviewed binary payload to run on install</td>
+<td>SI-7 — Software, Firmware, and Information Integrity</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Detection of the compromise relied on outside security vendors and the maintainer himself noticing anomalous activity after the fact, rather than any automated internal audit trail flagging the unauthorized publish in real time</td>
+<td>AU-6 — Audit Review, Analysis, and Reporting</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>The response after the fact is the senior-level detail worth naming: within roughly a day of the malicious versions going out, the maintainer had revoked the stolen token, rotated his credentials, deprecated every affected version, and gotten npm's own support team to pull them from the registry. That is a fast, disciplined incident response from a single open-source maintainer, not a large security team, and it's the reason this stayed a contained scare rather than a prolonged compromise. Second, the attacker's own payload only targeted Windows, which — whether by design or by accident on the attacker's part — kept the blast radius narrower than it could have been across a dependency tree installed on Linux and macOS build infrastructure. Third, once GitHub's Advisory Database and NVD published the CVE record, any team running dependency scanning had a fast, authoritative way to check exposure instead of relying on word of mouth.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://github.com/advisories/GHSA-f29h-pxvx-f335" target="_blank" rel="noopener noreferrer">GitHub Advisory Database — GHSA-f29h-pxvx-f335: Embedded Malicious Code in eslint-config-prettier</a> (primary)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-54313" target="_blank" rel="noopener noreferrer">NVD — CVE-2025-54313 Detail</a> (primary)</li>
+<li><a href="https://snyk.io/blog/maintainers-of-eslint-prettier-plugin-attacked-via-npm-supply-chain-malware/" target="_blank" rel="noopener noreferrer">Snyk — Maintainers of ESLint/Prettier Plugin Attacked via npm Supply Chain Malware</a></li>
+<li><a href="https://socket.dev/blog/npm-phishing-campaign-leads-to-prettier-tooling-packages-compromise" target="_blank" rel="noopener noreferrer">Socket — npm Phishing Campaign Leads to Prettier Tooling Packages Compromise</a></li>
+<li><a href="https://www.stepsecurity.io/blog/supply-chain-security-alert-eslint-config-prettier-package-shows-signs-of-compromise" target="_blank" rel="noopener noreferrer">StepSecurity — Supply Chain Security Alert: eslint-config-prettier Package Shows Signs of Compromise</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/popular-npm-linter-packages-hijacked-via-phishing-to-drop-malware/" target="_blank" rel="noopener noreferrer">BleepingComputer — Popular npm Linter Packages Hijacked via Phishing to Drop Malware</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — AI and agent security, with Salesforce's 2025 Agentforce &quot;ForcedLeak&quot; prompt-injection data-exfiltration flaw as a candidate, pending confirmation it isn't already covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Turn On Number Matching for MFA Push Notifications</h2>
+        
+            <h3>The Advice</h3>
+            <p>If your organization still uses push-notification MFA, turn on number matching so a user has to type a code from the login screen into their phone — never leave it as a plain &quot;Approve / Deny&quot; tap.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Plain push MFA has a known failure mode: push bombing, also called MFA fatigue. An attacker who already has a stolen password sends repeated login approval requests to the victim's phone, sometimes late at night, until the user taps &quot;Approve&quot; just to make the notifications stop, or mistakes it for a glitch. No password cracking, no malware — just persistence against a tired or distracted human. This is the exact technique CISA calls out by name: standard push notifications without number matching are rated vulnerable to push bombing, while push with number matching is rated resistant to it. Several major intrusions over the past few years trace back to exactly this pattern — a contractor or employee with push MFA enabled, bombarded with approval requests until one got through, handing the attacker a foothold despite MFA technically being &quot;on.&quot;</p>
+<p>Number matching closes that gap cheaply. The login screen displays a number, and the user must type that same number into their authenticator app to approve the sign-in. An attacker spamming requests can't make a user's phone show the right number without also controlling the login screen, so a blind &quot;tap approve&quot; response no longer works.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Turn it on at the tenant level.</strong> In Microsoft Entra ID, number matching for Microsoft Authenticator push has been the default and is managed through the <code>numberMatchingRequiredState</code> setting in the authentication methods policy — confirm it's enabled, not just assumed.</li>
+<li><strong>Check other push-based MFA providers the same way</strong> (Duo, Okta Verify, etc.) — most added number matching or similar &quot;verified push&quot; options after CISA's 2022 guidance; don't assume a vendor default matches what you need.</li>
+<li><strong>Treat number matching as the bridge, not the destination.</strong> CISA frames it as the best interim mitigation for organizations that can't yet move to phishing-resistant MFA (FIDO2 security keys, PIV/CAC, Windows Hello for Business) — keep a migration plan moving, don't stop at this step.</li>
+<li><strong>Verify it's actually enforced</strong>, don't just check the box: run a test sign-in from a second device and confirm the prompt refuses to approve without the matching number, and pull a sign-in log to see the number-match detail recorded on recent approvals, not just &quot;MFA satisfied.&quot;</li>
+<li><strong>Alert on and investigate denied pushes.</strong> A user denying a push they didn't request is a signal someone has their password — CISA specifically recommends training staff to report this and routing denied-push events into your SIEM for follow-up, not letting them disappear into the noise.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Users already complain that MFA slows them down — this adds another step.&quot; The senior-engineer rebuttal: the extra step is typing a two-digit number you're already looking at on your own screen — it adds a couple of seconds, not a workflow. Compare that cost to the alternative: an attacker who only needs one tired employee to tap &quot;Approve&quot; at 2 a.m. to walk past MFA entirely. A few seconds of friction for every legitimate sign-in is cheap insurance against the one approval that hands over the whole account.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/sites/default/files/publications/fact-sheet-implement-number-matching-in-mfa-applications-508c.pdf" target="_blank" rel="noopener noreferrer">CISA — Implementing Number Matching in MFA Applications (fact sheet)</a></li>
+<li><a href="https://cisa.gov/sites/default/files/publications/fact-sheet-implementing-phishing-resistant-mfa-508c.pdf" target="_blank" rel="noopener noreferrer">CISA — Implementing Phishing-Resistant MFA (fact sheet)</a></li>
+<li><a href="https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-mfa-number-match" target="_blank" rel="noopener noreferrer">Microsoft Learn — How to use number matching in multifactor authentication (MFA) push notifications</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Idempotency Is the Whole Point</h2>
+        
+            
+            <p>Let's talk about a word that gets thrown around in every automation conversation but rarely gets explained well: idempotency. Here's the plain version. An operation is idempotent if running it once and running it fifty times leave the system in exactly the same state. Not &quot;probably the same.&quot; Exactly the same.</p>
+<p>Here's why that matters in production, and it's bigger than most people think. Idempotency isn't a nice-to-have property of a good playbook. It's the entire reason you can trust automation at all. If you can re-run a playbook against a server and trust that it will only change what's actually wrong and leave everything else alone, you can run that playbook on a schedule, use it to fix configuration drift, and recover from a half-finished run without fear. If you can't trust that, every run becomes a one-time event you have to babysit.</p>
+<p>Here's the senior take, and it's where a lot of people get tripped up. Using a tool like Ansible does not automatically make your automation idempotent. Ansible's built-in modules — the ones that manage a package, a service, a file — are written to check the current state first and only act if something's actually different. But the moment someone reaches for a raw shell command or a command module to do something those modules don't cover, idempotency is gone unless they build the check themselves. A senior engineer doesn't ask &quot;did I use Ansible?&quot; They ask &quot;if I run this exact task ten times in a row right now, does anything change after the first run?&quot; That question catches the shell scripts pretending to be automation.</p>
+<p>Think of it like a thermostat instead of a light switch someone flips every time the room feels cold. The thermostat checks the actual temperature and only turns the heat on if it's genuinely below the target. You can &quot;run&quot; the thermostat constantly and the room never overheats. A light switch has no idea what state it's already in — flip it enough times at random and you can't predict what you'll get.</p>
+<p>A good way to open this with a teammate: next time someone hands you a shell script to &quot;automate&quot; a fix, ask them — what happens if we run this twice by accident?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Idempotency means a task can run any number of times and leave the system in the same end state — it's what lets automation be trusted instead of babysat.</li>
+<li>Choosing Ansible doesn't guarantee idempotent behavior; raw shell or command-module tasks can silently break it unless they check current state first.</li>
+<li>The fastest test for idempotency is simple: run the same task twice in a row and confirm the second run reports no changes.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;You've got an Ansible playbook with a shell task in it. How do you know whether it's actually idempotent?&quot;</strong></p>
+<p>My answer: I'd run the playbook twice in a row and look at the second run's output — if any task reports &quot;changed&quot; on that second pass when nothing in the environment actually changed, it's not idempotent. For a shell or command task specifically, I'd check whether it has a <code>creates</code>, <code>removes</code>, or an explicit conditional that tests current state before acting, because those modules don't get idempotency for free the way the built-in resource modules do. If it's missing that check, I'd either replace it with the matching built-in module or add the state check myself before trusting it in a scheduled run.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>A piece of network equipment that's supposed to manage your firewalls just became the thing attackers are breaking into first. If you run Fortinet's management appliances, there's an active attack you need to know about, and a second bug out of Apache shows why a vulnerability's severity score can't be read on its own. Two stories today, both about systems built to be trusted by everything around them.</p>
+<p>Start with Fortinet. FortiManager and FortiAnalyzer are the consoles administrators use to manage fleets of Fortinet firewalls and pull their logs — the kind of system that, if it's compromised, hands an attacker visibility and control over every device it manages. Fortinet disclosed an improper-authentication flaw, tracked as CVE-2026-147577, that lets someone bypass login on the administrative interface entirely. The company rates it in the critical range, and according to Fortinet's own advisory, it's already seeing exploitation in the wild, mostly against FortiManager. The advisory even lists a file you can check for — a telltale sign attackers leave behind — though Fortinet is careful to say its absence doesn't mean a system is clean. CISA added this one to its Known Exploited Vulnerabilities catalog and gave federal agencies about three days to patch. My take: a management console sits above the devices it administers, so a login bypass there isn't one firewall at risk — it's every firewall that console touches. If you can't patch today, lock that admin interface down to a short list of trusted IP addresses right now.</p>
+<p>Next up, Apache. The Apache Software Foundation shipped version 2.4.72 of its HTTP Server to fix a memory-corruption bug in its HTTP/2 module, nicknamed H2Oodwink. Here's the catch: it only triggers on servers that have HTTP/2 turned on and are also configured to do reverse DNS lookups on incoming connections — looking up a visitor's hostname from their IP address. Neither setting is Apache's default. Security researchers have published a working proof of concept, but so far it only demonstrates crashing the server, not full code execution. Apache still rates the flaw critical. My read: this is a reminder that risk isn't just the score on the page — it's the score multiplied by whether your own configuration actually uses the feature that's broken. Check your Apache config for reverse DNS lookups before you decide how urgent this one is for you.</p>
+<p>Through-line: both of today's bugs live in systems built to be trusted — a firewall manager and a web server — and in both cases, your own configuration decides how much that trust is worth.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://securityaffairs.com/205197/hacking/fortinet-fixes-critical-fortimanager-flaw-exploited-in-the-wild.html" target="_blank" rel="noopener noreferrer">Fortinet Fixes Critical FortiManager Flaw Exploited in the Wild (Security Affairs)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/fortinet-warns-of-critical-fortimanager-flaw-exploited-in-attacks/" target="_blank" rel="noopener noreferrer">Fortinet warns of critical FortiManager flaw exploited in attacks (BleepingComputer)</a></li>
+<li><a href="https://www.csoonline.com/article/4259383/critical-flaw-in-fortinet-fortimanager-and-fortianalyzer-under-attack.html" target="_blank" rel="noopener noreferrer">Critical flaw in Fortinet FortiManager and FortiAnalyzer under attack (CSO Online)</a></li>
+<li><a href="https://thehackernews.com/2026/12/critical-fortinet-flaw-allowing.html" target="_blank" rel="noopener noreferrer">Critical Fortinet flaw allowing... (The Hacker News)</a></li>
+<li><a href="https://orca.security/resources/blog/cve-2026-137827-critical-apache-http-server-memory-corruption-flaw-enables-remote-code-execution/" target="_blank" rel="noopener noreferrer">CVE-2026-137827: Critical Apache HTTP Server Memory Corruption Flaw Enables Remote Code Execution (Orca Security)</a></li>
+<li><a href="https://thehackernews.com/2026/12/apache-patches-critical-http2-flaw-that.html" target="_blank" rel="noopener noreferrer">Apache patches critical HTTP/2 flaw that... (The Hacker News)</a></li>
+<li><a href="https://www.cisecurity.org/advisory/a-vulnerability-in-apache-http-server-could-allow-for-remote-code-execution_2026-044" target="_blank" rel="noopener noreferrer">A Vulnerability in Apache HTTP Server Could Allow for Remote Code Execution (CIS)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
