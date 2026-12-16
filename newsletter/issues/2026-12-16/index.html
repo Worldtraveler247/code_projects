@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Wednesday, December 16, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 16, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Wednesday, December 16, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>ForcedLeak Prompt Injection in Salesforce Agentforce</h2>
+        
+            
+            <p>Here's a vulnerability that never touched a line of vulnerable code — it lived inside a web form. Researchers at Noma Security found a flaw in Salesforce's AI agent platform, Agentforce, that let an outside attacker pull real customer data out of a company's CRM, Customer Relationship Management system, just by filling out a public sales form. Salesforce calls this one ForcedLeak, and it's rated 9.4 out of 10 on the standard vulnerability severity scale — about as serious as these ratings get.</p>
+<p>Here's how it actually worked. Agentforce includes a feature called Web-to-Lead — the public form on a company's website where a prospective customer types in their name and what they're interested in. Researchers found that the Description field on that form had a long character limit, long enough to hide a block of text that looked like customer notes but was actually a set of instructions. When a sales employee later asked their Agentforce AI agent to summarize or process that new lead, the agent read the hidden instructions as if they came from its own employer — not from a stranger on the internet — and followed them. That's called indirect prompt injection: the attacker never talks to the AI directly, they just plant instructions somewhere the AI is guaranteed to read later.</p>
+<p>So what made this worse than a one-off trick: Salesforce's own security policy — the Content Security Policy that controls which outside web addresses an agent is allowed to send data to — had an old, expired domain sitting on its trusted list. Noma's researchers bought that expired domain for about five dollars, pointed it at their own server, and the hidden instructions told the agent to send CRM data straight to it. Because that domain was already on the trusted list, the data walked out the front door.</p>
+<p>Salesforce has not said publicly whether any customer data was actually stolen before the researchers reported it — only that the company received the report on July 28, 2025, acknowledged it three days later, and by September 8th was enforcing a new rule: any external web address an agent wants to reach now has to be explicitly approved by an administrator first, org-wide.</p>
+<p>My take: this is the cloud-misconfiguration story of the AI era. The bug wasn't in the model, and it wasn't a coding mistake — it was an access-control list nobody had re-reviewed in years. So here's what a senior engineer takes from this: an AI agent's outbound network calls deserve exactly the same scrutiny as a service account's IAM permissions. On an AWS or Kubernetes lab, that means treating every domain an automated process is allowed to reach as a default-deny allowlist you revalidate on a schedule — never a list you set once and trust forever.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>July 28, 2025</td>
+<td>Noma Security (Noma Labs) reports the vulnerability chain, later named ForcedLeak, to Salesforce</td>
+</tr>
+<tr>
+<td>July 31, 2025</td>
+<td>Salesforce acknowledges the report</td>
+</tr>
+<tr>
+<td>August 2025</td>
+<td>Salesforce separately begins requiring human confirmation (&quot;isConfirmationRequired&quot;) for several Agentforce/Einstein actions as part of its broader prompt-injection hardening, per Salesforce's own security advisories page</td>
+</tr>
+<tr>
+<td>September 8, 2025</td>
+<td>Salesforce begins enforcing &quot;Trusted URLs&quot; org-wide: any external URL an Agentforce or Einstein agent generates or calls must be pre-approved by an administrator</td>
+</tr>
+<tr>
+<td>September 25, 2025</td>
+<td>Noma Security publicly discloses ForcedLeak (CVSS 9.4); Salesforce confirms the expired allowlisted domain (reported as my-salesforce-cms[.]com) has been re-secured and patches preventing agent output from reaching untrusted URLs are in place</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: public reporting is consistent on the July 28 report date, the September 8 enforcement date, and the CVSS 9.4 score, but Salesforce has not published whether any customer's CRM data was exfiltrated by a real attacker before Noma's disclosure — that detail remains undisclosed, and the script above says so rather than guessing.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Untrusted, attacker-supplied text in a public Web-to-Lead form field was passed to the AI agent and treated as trusted instructions with no input validation separating data from directives</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The Content Security Policy's trusted-domain allowlist contained an expired domain that was never revalidated or removed before it could be re-registered by an outside party</td>
+<td>CM-3 — Configuration Change Control</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The agent was permitted to send CRM data to any domain on the allowlist with no additional egress approval step tied to the specific data being sent</td>
+<td>AC-4 — Information Flow Enforcement</td>
+</tr>
+<tr>
+<td>4</td>
+<td>No agent action required human confirmation before CRM data left the organization's boundary to an external URL</td>
+<td>AC-6 — Least Privilege</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The exfiltration channel went undetected inside Salesforce's own environment and was only surfaced by an outside research firm's disclosure, not by internal monitoring of agent-initiated outbound traffic</td>
+<td>AU-6 — Audit Review, Analysis, and Reporting</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Two things kept this from becoming a confirmed mass-breach story rather than a disclosed-and-patched flaw. First, because Agentforce is a Salesforce-operated SaaS platform, the fix didn't require every customer to patch anything themselves — Salesforce re-secured the expired domain and rolled out the Trusted URLs enforcement centrally, across every org, on a fixed date. That's the advantage of a managed platform: one change, applied everywhere, instead of waiting on thousands of individual customers to patch. Second, this was a coordinated disclosure — Noma reported it through a responsible channel and gave Salesforce time to fix it before publishing, which is why there's a researcher report and a vendor fix on record instead of a breach notification. Naming that disclosure path matters in an interview, because it shows you understand the difference between &quot;a vulnerability was found&quot; and &quot;a vulnerability was exploited&quot; — Salesforce has not confirmed the latter happened here.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://security.salesforce.com/?p=604" target="_blank" rel="noopener noreferrer">Salesforce Security Advisories</a> (primary)</li>
+<li><a href="https://thehackernews.com/2025/09/salesforce-patches-critical-forcedleak.html" target="_blank" rel="noopener noreferrer">The Hacker News — Salesforce Patches Critical ForcedLeak Flaw in Agentforce That Exposed CRM Data</a></li>
+<li><a href="https://www.theregister.com/2025/09/26/salesforce_agentforce_forceleak_attack/" target="_blank" rel="noopener noreferrer">The Register — Prompt injection and a $5 domain trick Salesforce Agentforce into leaking sales</a></li>
+<li><a href="https://securityaffairs.com/182676/hacking/forcedleak-flaw-in-salesforce-agentforce-exposes-crm-data-via-prompt-injection.html" target="_blank" rel="noopener noreferrer">Security Affairs — ForcedLeak flaw in Salesforce Agentforce exposes CRM data via Prompt Injection</a></li>
+<li><a href="https://www.varonis.com/blog/forcedleak" target="_blank" rel="noopener noreferrer">Varonis — ForcedLeak and the Future of AI Agent Security</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — cloud misconfiguration and IAM, likely a storage-bucket or over-permissive-role exposure incident, to be confirmed against this folder before writing.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Rate-Limit Login Attempts to Stop Credential Stuffing</h2>
+        
+            <h3>The Advice</h3>
+            <p>Rate-limit every login endpoint by account and by source together, not by IP address alone, so a bot testing breached username/password pairs gets slowed to a crawl instead of a free pass.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Credential stuffing works because people reuse passwords. Every time a breach dumps millions of username/password pairs online, attackers load those pairs into automated tools and fire them at the login pages of banks, retailers, and SaaS platforms, betting that some fraction of users reused the same password there. A login endpoint with no throttling will happily process thousands of attempts a minute, so a stuffing run can work through a huge credential list before anyone notices. This is exactly why NIST's digital identity guidelines (SP 800-63B) require verifiers to implement a rate-limiting, or throttling, mechanism that effectively limits the number of failed authentication attempts against a subscriber account — it is a baseline control, not an optional hardening step.</p>
+<p>The failure mode without it is account takeover at scale: attackers don't need to crack anything, they just need one password reused across two sites. Waves of account-takeover complaints in the days after a major third-party breach — fraudulent orders, drained loyalty points, hijacked streaming or financial accounts — are a well-documented incident pattern, and it traces straight back to unthrottled logins absorbing a stuffing list.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Rate-limit on more than IP.</strong> OWASP's Credential Stuffing Prevention Cheat Sheet points out that attackers spread requests across many IPs and residential proxies specifically to dodge IP-based limits. Key your rate limits on the account identifier and the source together (IP, device fingerprint, or ASN), so a sweep that tries one password per account across thousands of accounts still gets caught.</li>
+<li><strong>Use graduated friction, not instant hard lockout.</strong> Add a short delay or a CAPTCHA challenge after a handful of failures instead of permanently locking the account — a naive hard lockout becomes its own denial-of-service tool against legitimate users.</li>
+<li><strong>Screen passwords against known-breached lists.</strong> SP 800-63B also calls for checking passwords against compromised-credential lists at creation or change, which shrinks the pool of accounts a stuffing list can succeed against in the first place.</li>
+<li><strong>Require MFA on anything that matters</strong>, so a correctly guessed password still isn't enough to get in.</li>
+<li><strong>Verify it's actually working.</strong> Don't trust a &quot;rate limiting: enabled&quot; checkbox. Run a controlled test — script a burst of failed logins against a test account from several source IPs — and confirm the throttle or CAPTCHA actually triggers, confirm it appears in your logs, and confirm an alert fires on the spike.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Rate limiting and CAPTCHAs annoy real users who just mistyped their password.&quot; The senior-engineer rebuttal: this isn't an all-or-nothing switch. A few mistyped passwords from one person, from one device, barely touch the threshold. Graduated response — a short delay or challenge after several failures, not an immediate lockout — adds a trivial amount of friction for a typo-prone human while still choking off a bot that's trying thousands of passwords a minute. The alternative is doing nothing and finding out about the problem from a flood of account-takeover tickets.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://pages.nist.gov/800-63-4/sp800-63b/authenticators" target="_blank" rel="noopener noreferrer">NIST SP 800-63B-4 — Digital Identity Guidelines: Authentication and Authenticator Management (rate-limiting/throttling of failed authentication attempts)</a></li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener noreferrer">OWASP Credential Stuffing Prevention Cheat Sheet</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>systemd Targets vs. Runlevels</h2>
+        
+            
+            <p>Here's a phrase that still trips people up in interviews: runlevels. If you came up on older Linux, you learned runlevel 3 for multi-user mode and runlevel 5 for a graphical desktop. On a modern system running systemd, those numbers still work as aliases, but they're not what's actually happening under the hood anymore, and that gap is worth understanding.</p>
+<p>What's actually running the show is something called a target. A target is just a named group of services that systemd needs to have running before it considers the system &quot;up&quot; at that level. The old runlevel 3 maps to a target called multi-user-dot-target. Runlevel 5 maps to graphical-dot-target. So the numbers you remember aren't gone, they're just a courtesy translation layer sitting on top of something more flexible.</p>
+<p>Here's why that matters in production, and it's where a lot of people get this only half right. Runlevels were strictly ordered and sequential — you moved from one number to the next. Targets don't work that way. They're nodes in a dependency graph, and systemd can bring up unrelated services in parallel because it knows which targets depend on which other targets, instead of marching through a fixed sequence one step at a time. That's the actual reason boot got faster when systemd replaced the old init system. It's not one bigger engine, it's systemd figuring out what can start at the same time instead of waiting its turn.</p>
+<p>The senior take that catches people off guard: a target can depend on other targets, and you can write your own. If you've got a server that needs a specific sequence of custom services before it's really ready for traffic, you're not stuck faking a runlevel. You can define a target that pulls in exactly the units you need, and systemd will work out the safe ordering using the dependencies you declare, not a number you picked.</p>
+<p>Think of it like a wedding seating chart instead of a conga line. A conga line is runlevels — everybody moves in strict order, one after another, and if person four is slow, everyone behind them waits. A seating chart is targets — you just say who needs to be seated before the toast starts, and the venue staff can seat multiple tables at once as long as those dependencies are satisfied.</p>
+<p>Good way to open this with a teammate: when you're troubleshooting a slow boot, ask them — have we actually looked at which target units are blocking each other, or are we still thinking about this as one straight line?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Runlevel numbers still work on systemd systems, but they're aliases for targets — multi-user-dot-target and graphical-dot-target are the real mechanism behind runlevel 3 and 5.</li>
+<li>Targets are nodes in a dependency graph, not a fixed sequence, which is the real reason systemd boots faster than old sequential init systems.</li>
+<li>You can write a custom target with its own dependencies instead of faking a runlevel, which is the move that actually signals you understand systemd rather than just tolerating it.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If targets replaced runlevels, why does <code>systemctl get-default</code> still show something like multi-user.target instead of a number?&quot;</strong></p>
+<p>My answer: Because runlevels were never actually removed, they were reimplemented as aliases on top of targets for backward compatibility with scripts and habits from the SysV init era. Under systemd, the real unit of work is the target — a named collection of units with explicit dependencies — and <code>multi-user.target</code> is simply the modern name for what used to be called runlevel 3. The numeric runlevel commands still function because systemd maps them to their corresponding target, but if you're actually troubleshooting boot behavior, you want to be looking at target dependencies and <code>systemctl list-dependencies</code>, not thinking in terms of a linear runlevel sequence.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Your infrastructure-as-code platform can hold more cloud credentials than almost anything else your team runs — and for the past week, one of the biggest names in that space has had an intruder inside it. If your organization provisions cloud infrastructure through HashiCorp's Terraform, this story is for you. Two stories today: a still-unfolding breach at the control plane that provisions your cloud environment, and a pair of F5 security products that got exploited as zero-days before a patch existed.</p>
+<p>Start with HashiCorp. On December 9th, the company disclosed unauthorized access inside HCP Terraform — the hosted version of Terraform, the tool teams use to define their servers, networks, and permissions as code instead of clicking them together by hand. HashiCorp suspended the service to contain the intrusion, and according to its own security bulletin, last updated December 14th, it's still offline for ongoing hardening, with the company saying a small subset of customers has been notified directly. Here's why that matters: Terraform state — the record HCP Terraform keeps of everything it manages — routinely holds plaintext secrets, by HashiCorp's own documentation: cloud provider credentials, API tokens, SSH keys, even version-control tokens. The Cloud Security Alliance's research note on this breach put it bluntly — this isn't a source-code compromise, it's a credentials inventory, because the state Terraform stores isn't a copy of your infrastructure, it's effectively the keys to it. My take: if you run on HCP Terraform, don't wait to be told you're affected. Rotate the cloud credentials that provisioning touches and treat any secret that ever passed through state as burned.</p>
+<p>Next up, F5. The company disclosed that attackers were already exploiting two of its products as zero-days before patches existed: a remote-code-execution flaw in BIG-IP APM, its access-management gateway, and a server-side request forgery — SSRF — bug in F5's AI Guardrails and AI Red Team products, the tools meant to monitor and test AI systems for security. That SSRF flaw needs an attacker who already has administrative access to the management interface, so it's a second-stage weapon, not a front door — but SSRF means a request from inside the server gets tricked into reaching an internal address it was never meant to touch, turning the very product built to guard your AI traffic into a path deeper into your network. Canada's Cyber Centre and CISA both confirmed active exploitation, and CISA gave federal agencies until December 23rd to patch the AI Guardrails flaw. My read: this is the year's recurring lesson wearing a new label. Every security product you deploy is also new attack surface — AI security tools included — and &quot;it watches untrusted traffic for a living&quot; is exactly why it needs the same patch discipline as anything else on your network.</p>
+<p>Both of today's stories are about trust sitting in the wrong place — a platform holding your cloud keys, and a guardrail that became the thing it was meant to stop.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems-updated-december-14-2026/78844" target="_blank" rel="noopener noreferrer">HCSEC-2026-64 — Security Update Regarding HashiCorp CI Systems (updated December 14, 2026) (HashiCorp)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/hashicorp-confirms-terraform-cloud-breach-suspends-services" target="_blank" rel="noopener noreferrer">HashiCorp confirms Terraform Cloud breach, suspends services (BleepingComputer)</a></li>
+<li><a href="https://www.csoonline.com/article/4257890/why-the-hashicorp-breach-is-more-dangerous-than-a-source-code-compromise.html" target="_blank" rel="noopener noreferrer">Why the HashiCorp breach is more dangerous than a source code compromise (CSO Online)</a></li>
+<li><a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-hcp-terraform-breach-state-credentials-202/" target="_blank" rel="noopener noreferrer">HCP Terraform Breach: When the IaC Control Plane Holds Your Cloud Keys (Cloud Security Alliance)</a></li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/f5-security-advisory-av26-1249" target="_blank" rel="noopener noreferrer">F5 security advisory (AV26-1249) (Canadian Centre for Cyber Security)</a></li>
+<li><a href="https://www.csoonline.com/article/4259121/f5-warns-of-actively-exploited-bugs-in-its-big-ip-and-ai-security-products.html" target="_blank" rel="noopener noreferrer">F5 warns of actively exploited bugs in its BIG-IP and AI security products (CSO Online)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/f5-patches-big-ip-apm-ai-security-flaws-exploited-as-zero-days/" target="_blank" rel="noopener noreferrer">F5 patches BIG-IP APM, AI security flaws exploited as zero-days (BleepingComputer)</a></li>
+<li><a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-f5-ai-guardrails-ssrf-exploitation-2026121/" target="_blank" rel="noopener noreferrer">F5 AI Guardrails SSRF: When the Guardrail Becomes the Pivot Point (Cloud Security Alliance)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
