@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Thursday, December 17, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 17, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Thursday, December 17, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Qubole Cross-Account AWS Trust Abuse</h2>
+        
+            
+            <p>Here's a breach that didn't need a zero-day, a phishing email, or a single line of malicious code. It just needed one company's AWS account credentials, and a bunch of other companies' doors that were left unlocked from years ago. Researchers at Wiz, working with Sentra and Mandiant, disclosed in November that an attacker spent nearly two weeks in October walking straight into the Amazon Web Services accounts of more than a dozen organizations, using access those organizations had granted to a third-party vendor called Qubole and then simply never took back.</p>
+<p>Here's how it actually worked. Qubole is a cloud data-analytics platform, and like a lot of third-party AWS integrations, its customers set it up using a cross-account IAM role — Identity and Access Management — the standard AWS pattern for letting one company's AWS account reach into another's without ever sharing a password. The customer creates a role, and that role's trust policy names Qubole's AWS account as the one allowed to assume it, usually locked down with something called an External ID, a shared value meant to stop a different customer of the same vendor from assuming your role by mistake.</p>
+<p>Somehow — and this part has not been publicly disclosed — an attacker got hold of Qubole's own AWS account credentials. And here's the detail that should worry you if you've ever connected a SaaS vendor to your cloud environment: a lot of these roles were still sitting there, still trusted, in accounts belonging to companies that had stopped using Qubole entirely. Nobody had gone back and cleaned them up. So the attacker called AssumeRole, supplied the External ID — which, it turns out, isn't actually a secret; AWS's own documentation says it isn't designed to be confidential, and it shows up in plain text in CloudTrail logs — and walked into account after account.</p>
+<p>Once inside, the attacker didn't plant malware. They went looking for Amazon S3 storage buckets to download and secrets to steal out of AWS Secrets Manager, Systems Manager Parameter Store, and Lambda environment variables, then tested what they found: AWS access keys, Microsoft Entra ID client secrets, Okta client credentials. Wiz called it a broad, opportunistic campaign, not a targeted one.</p>
+<p>Here's what actually limited the damage. AWS told reporters its own services were not compromised and operated exactly as designed — and that distinction matters. The AssumeRole mechanism and the External ID check did exactly what AWS built them to do. The failure sat entirely on the human side: trust policies scoped too broadly, and nobody auditing which third-party roles were still needed. And because every one of those AssumeRole calls landed in CloudTrail, Sentra was able to spot the anomaly and Wiz was able to reconstruct the whole campaign after the fact — logging did its job even when access governance didn't.</p>
+<p>My read: this is a vendor-access-hygiene failure dressed up as a cloud breach. What a senior engineer takes from it is that a cross-account trust relationship isn't a one-time setup task — it's a standing liability that needs an owner and a review cycle. In an AWS lab, that means writing every trust policy to name one specific role or user, never an account root, and building a scheduled check that flags any cross-account role nobody has assumed in the last ninety days.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oct 14, 2026</td>
+<td>Attacker begins using Qubole's own AWS account credentials to call <code>sts:AssumeRole</code> against customer cross-account IAM roles configured to trust Qubole's account</td>
+</tr>
+<tr>
+<td>Oct 14–26, 2026</td>
+<td>Activity continues across the window Wiz later reconstructs from CloudTrail; attacker enumerates and downloads S3 bucket contents and reads secrets from AWS Secrets Manager, Systems Manager Parameter Store, and Lambda environment variables in multiple customer accounts</td>
+</tr>
+<tr>
+<td>Date not disclosed</td>
+<td>Sentra first flags anomalous cross-account AssumeRole activity across multiple unrelated customer environments and alerts Wiz</td>
+</tr>
+<tr>
+<td>Nov 9, 2026</td>
+<td>Wiz publishes its research, &quot;Trusted by Default: Qubole Cross-Account Access Abused in the Wild,&quot; conducted jointly with Sentra and Mandiant</td>
+</tr>
+<tr>
+<td>Nov 10, 2026</td>
+<td>BleepingComputer, The Register, CSO Online, and SecurityWeek report on the disclosure; SecurityWeek states more than a dozen organizations were affected; an AWS spokesperson tells The Register &quot;AWS services were not compromised by this issue and operated as designed&quot;</td>
+</tr>
+<tr>
+<td>As of Dec 17, 2026</td>
+<td>No public statement from Qubole or its parent company, Idera, has been identified confirming the incident, naming a root cause, or describing a fix</td>
+</tr>
+</tbody>
+</table>
+<p><em>Note: available reporting does not disclose how the attacker first obtained Qubole's own AWS account credentials — that gap is unresolved in the public record and the script above says so rather than guessing. The exact number of affected organizations is reported only as &quot;more than a dozen&quot; (SecurityWeek); no source gives a precise count.</em></p>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>How the attacker obtained Qubole's own AWS account credentials has not been publicly disclosed, pointing to a credential-protection failure somewhere upstream of the victim organizations</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Customer-side cross-account IAM role trust policies named an entire vendor AWS account (or its root principal) as trusted, rather than a single, specific vendor IAM principal</td>
+<td>AC-6 — Least Privilege</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Cross-account integration roles were left active in customer accounts long after some organizations had stopped using Qubole's platform, with no process to identify and remove unused third-party trust relationships</td>
+<td>AC-2 — Account Management</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The External ID tied to each role was effectively relied on as a secret, even though AWS documents it only as a confused-deputy safeguard rather than a confidential credential, and it appears in plain text in CloudTrail</td>
+<td>CA-3 — Information Exchange (System Interconnections)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Secrets reachable from the assumed roles — AWS access keys, Entra ID client secrets, and Okta client credentials — sat in Secrets Manager, Parameter Store, and Lambda environment variables with no access boundary beyond the role itself</td>
+<td>SC-28 — Protection of Information at Rest</td>
+</tr>
+<tr>
+<td>6</td>
+<td>None of the affected organizations' own monitoring caught the anomalous AssumeRole activity; detection came from an outside security vendor noticing the same pattern across unrelated customers</td>
+<td>AU-6 — Audit Review, Analysis, and Reporting</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>The control that actually did its job here was logging, not access control. Every <code>AssumeRole</code> call the attacker made landed in CloudTrail with full detail, which is exactly why Sentra could spot an anomalous pattern in the first place and why Wiz could later reconstruct the entire two-week campaign date by date. Naming that distinction in an interview — &quot;detection worked, prevention didn't&quot; — signals you understand that audit logging and access governance are two different control families, and a strong one doesn't excuse a weak one. Second, AWS's own statement that its services &quot;operated as designed&quot; is worth taking seriously rather than dismissing as spin: the AssumeRole and External ID mechanisms performed exactly the function AWS built them for, which is a confused-deputy mitigation, not a secret. The failure was entirely on the configuration side — how broadly each customer scoped their own trust policy — which is the shared-responsibility line a senior engineer should be able to draw precisely in an interview. Finally, because the attacker's access in any given account was bounded by whatever permissions that specific customer had attached to the role, organizations that had already scoped their Qubole role down to least privilege limited what could be reached even after the role itself was abused.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.wiz.io/blog/qubole-cross-account-access-abused-in-the-wild" target="_blank" rel="noopener noreferrer">Wiz — Trusted by Default: Qubole Cross-Account Access Abused in the Wild</a> (primary — original research disclosure)</li>
+<li><a href="https://www.securityweek.com/over-a-dozen-organizations-hit-in-qubole-supply-chain-attack/" target="_blank" rel="noopener noreferrer">SecurityWeek — Over a Dozen Organizations Hit in Qubole Supply Chain Attack</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/hackers-exploit-trusted-aws-access-to-breach-multiple-cloud-environments/" target="_blank" rel="noopener noreferrer">BleepingComputer — Hackers Exploit Trusted AWS Access to Breach Multiple Cloud Environments</a></li>
+<li><a href="https://csoonline.com/article/4246780/qubole-supply-chain-attack-exposed-aws-entra-id-and-okta-credentials.html" target="_blank" rel="noopener noreferrer">CSO Online — Qubole Supply Chain Attack Exposed AWS, Entra ID, and Okta Credentials</a></li>
+<li><a href="https://www.theregister.com/a/5308553" target="_blank" rel="noopener noreferrer">The Register — coverage of the Qubole cross-account AWS access abuse</a></li>
+<li><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html" target="_blank" rel="noopener noreferrer">AWS Documentation — The Confused Deputy Problem</a> (primary — vendor documentation of the External ID mechanism)</li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — container and orchestration escape, likely a Kubernetes RBAC misconfiguration or privileged-pod escape incident, to be confirmed against this folder before writing, since several runc/Leaky Vessels entries already exist here.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Require IMDSv2 on Every EC2 Instance</h2>
+        
+            <h3>The Advice</h3>
+            <p>Require IMDSv2 on every EC2 instance and set it as the account-level default for new instances, so a web app vulnerability can't be turned into a free pass to your AWS credentials.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Every EC2 instance can reach a local, non-routable endpoint (169.254.169.254) called the instance metadata service, and that service hands back the instance's temporary AWS credentials to whatever can reach it. The original version, IMDSv1, answers a plain GET request with no proof the caller is supposed to be there. If an application on that instance has a server-side request forgery (SSRF) bug — something that lets an attacker make the server fetch an arbitrary URL — the attacker can point it at the metadata endpoint and walk out with the instance's AWS keys, no password or exploit chain required beyond that one bug.</p>
+<p>IMDSv2 closes that door by requiring a session token obtained through a PUT request before any metadata can be read. Most real-world SSRF bugs only let an attacker trigger a GET, or they can't set the custom header IMDSv2 demands, so they simply can't get the token. AWS's own security team has written that this single change defeats the large majority of the SSRF-to-credential-theft pattern they see in the wild. Without it, a single injection or SSRF flaw in one forgotten app can escalate straight into full access to whatever that instance's IAM role can touch — S3 buckets, databases, other accounts — which is exactly the incident pattern behind several well-known cloud breaches that started as a web app bug and ended as a cloud account compromise.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Set the account-level default first.</strong> Use <code>modify-instance-metadata-defaults</code> so every newly launched instance in the account requires IMDSv2 automatically, instead of relying on each team to remember.</li>
+<li><strong>Enforce it on existing instances.</strong> Run <code>aws ec2 modify-instance-metadata-options --instance-id &lt;id&gt; --http-tokens required</code> across your fleet, not just new launches.</li>
+<li><strong>Lower the hop limit.</strong> Set <code>http-put-response-hop-limit</code> to 1 on container hosts, like EKS nodes, so a container can't reach through the host network stack and inherit the node's own IAM role.</li>
+<li><strong>Plan for breakage before you flip the switch.</strong> Some older SDKs or custom scripts still call the metadata endpoint without requesting a token first; find them in a staging pass before enforcing in production, since AWS's own migration guidance treats this as a staged rollout, not a flag flip.</li>
+<li><strong>Verify it's actually enforced, not just configured.</strong> Check AWS Config's <code>ec2-imdsv2-check</code> rule or Security Hub control EC2.8 fleet-wide, and periodically confirm with <code>aws ec2 describe-instances</code> that <code>HttpTokens</code> reads <code>required</code>, not <code>optional</code>, on every instance — a default that silently reverted is as bad as one that was never set.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Our instances aren't internet-facing, so this doesn't apply to us.&quot; The senior-engineer rebuttal: the attacker doesn't need your instance to be internet-facing — they need one internet-facing application on it with an SSRF or server-side injection bug, and that app is reaching the metadata endpoint on your instance's behalf. IMDSv2 isn't about your network perimeter; it's about not trusting every line of application code to be bug-free forever.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://aws.amazon.com/blogs/security/defense-in-depth-open-firewalls-reverse-proxies-ssrf-vulnerabilities-ec2-instance-metadata-service/" target="_blank" rel="noopener noreferrer">AWS Security Blog — Defense in depth: open firewalls, reverse proxies, SSRF vulnerabilities, and EC2 instance metadata service</a></li>
+<li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-transition-to-version-2.md" target="_blank" rel="noopener noreferrer">AWS Documentation — Instance metadata and user data: transition to using IMDSv2</a></li>
+<li><a href="https://www.tenable.com/audits/items/CIS_Amazon_Web_Services_Foundations_v4.0.1_L1.audit:e21fe6484d0a5e66b7b55f44c4b0e192" target="_blank" rel="noopener noreferrer">CIS Amazon Web Services Foundations Benchmark — &quot;Ensure that EC2 Metadata Service only allows IMDSv2&quot; (via Tenable audit reference)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>KMS Envelope Encryption</h2>
+        
+            
+            <p>Here's a question that trips people up moving into AWS security: when you encrypt an S3 object or an EBS volume with a KMS key — Key Management Service, AWS's managed encryption key service — does AWS actually run every byte of your data through that key? The answer is no, and the reason why is one of the cleaner pieces of security engineering in the whole platform.</p>
+<p>What actually happens is called envelope encryption. AWS generates a brand new, random data key for each object or volume. That data key does the real work of encrypting your data, fast, locally, with no network call needed after the first one. Then AWS takes that short data key and encrypts it — just that one small key — using your KMS master key, and stores the encrypted data key right alongside your encrypted data.</p>
+<p>Why does this matter in production? Two reasons. First, performance. Calling out to KMS for every single byte would be brutally slow and expensive, since KMS is a network service with its own API call limits. Encrypting a small data key once per object is cheap; encrypting gigabytes directly through a network API is not. Second — and this is the part that catches people off guard — your master key never leaves KMS, and you can rotate it without touching any existing data at all. Rotating the master key just means future data keys get wrapped with the new key version. The old wrapped data keys still decrypt fine, because AWS retains the older key material needed to unwrap them.</p>
+<p>Think of it like a hotel safe. You don't personally guard every item in the room — you lock them in a small in-room safe, and that safe does the real work. Then you hand the safe's combination to the front desk vault. The vault is your KMS master key; the in-room safe is your data key. Change the vault's master combination all you want — it doesn't repack every room's safe.</p>
+<p>So what does that mean for you if you're the one designing this? It means &quot;we encrypt everything with KMS&quot; is not a complete sentence. The real question is always what's actually touching the data versus what's just wrapping the thing that touches the data.</p>
+<p>Good way to bring this up with a teammate: next time someone says &quot;we encrypt it with our KMS key,&quot; ask them whether the master key ever touches the data directly, or whether what they're really describing is envelope encryption underneath.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>AWS KMS almost never encrypts your actual data directly — it uses envelope encryption, wrapping a unique, per-object data key with your master key.</li>
+<li>Rotating a KMS master key doesn't force a re-encryption of existing data, because old wrapped data keys stay valid under the retained key material.</li>
+<li>Envelope encryption is what keeps KMS from becoming a performance bottleneck or a runaway cost center on large volumes of data.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If the master key never touches the data directly, what's actually protecting the data key while it's sitting in plaintext in memory during encryption or decryption?&quot;</strong></p>
+<p>My answer: the data key only exists in plaintext briefly, in memory, during the actual encrypt or decrypt operation — at rest, it's stored wrapped, right next to the ciphertext, and it's useless without a KMS call to unwrap it. So the real control boundary isn't &quot;never have plaintext key material anywhere,&quot; it's minimizing the time that plaintext key exists and controlling who can even request an unwrap, which comes down to KMS's own key policy and IAM permissions on that unwrap action.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>What happens when the fix for a zero-day doesn't actually fix it? That's exactly where Microsoft Exchange administrators are sitting right now, and if you touch on-premises Exchange anywhere in your environment, you need to hear this. Two stories today: an Exchange zero-day that survived Microsoft's biggest patch release of the year, and GitHub's own breach turning out to be bigger than first reported.</p>
+<p>Start with Exchange. Microsoft disclosed CVE-2026-145693 on December 6th — a cross-site scripting flaw, XSS for short, in Outlook Web Access on Exchange Server. XSS means an attacker sneaks script into something you view in your browser, and here that something is a specially crafted email. Microsoft confirmed it was already being exploited, and the company rates it 9.3 out of 10. Here's the part that should bother you: when Microsoft shipped its December Patch Tuesday — over 1,300 fixes in one release, according to multiple outlets tracking the update — this flaw wasn't among them. Microsoft's own guidance, last updated December 10th, says it's shipped an emergency mitigation through its Exchange Emergency Mitigation Service, but in its own words, that is &quot;an emergency mitigation, not a permanent security update.&quot; As of December 14th, no permanent fix exists. My take: an emergency mitigation is a tourniquet, not a cure, and a senior engineer treats the two completely differently — confirming the mitigation actually applied on every single mailbox server, and tracking the real fix as still outstanding, not checked off.</p>
+<p>Next up, GitHub. The company confirmed its May breach was worse than first disclosed. Original estimate: about 3,800 internal repositories copied. According to GitHub's own update and reporting from The Hacker News, that number is now roughly 4,300, and GitHub only finished notifying affected enterprise customers on December 10th. One of those repositories held a private key used to sign GitHub Enterprise Server update packages — GitHub says it replaced that key back in May, but the exposure itself went uncounted for months. So what does that mean for you? If your organization got that notification, the question isn't just &quot;was I affected&quot; — it's &quot;how long did GitHub know before I did.&quot; A senior engineer reads a scope-increase disclosure like this one as a floor, not a ceiling, and rotates anything tied to that vendor relationship rather than trusting the first number.</p>
+<p>Both stories tonight are about the gap between &quot;handled&quot; and &quot;fixed&quot; — a mitigation standing in for a patch, and a breach total that kept climbing for months after containment.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.helpnetsecurity.com/2026/12/07/exchange-server-zero-day-cve-2026-145693-exploited/" target="_blank" rel="noopener noreferrer">Exchange Server zero-day exploited via crafted emails, no patch yet (CVE-2026-145693) (Help Net Security)</a></li>
+<li><a href="https://securityweek.com/microsofts-december-patches-fix-1300-flaws-but-not-the-exchange-zero-day" target="_blank" rel="noopener noreferrer">Microsoft's December patches fix 1,300 flaws but not the Exchange zero-day (SecurityWeek)</a></li>
+<li><a href="https://ecorpit.com/exchange-server-owa-zero-day-kev-mitigation-forensic-triage/" target="_blank" rel="noopener noreferrer">Exchange CVE-2026-145693 in CISA KEV: no patch yet, so mitigate and triage (ecorpit)</a></li>
+<li><a href="https://thehackernews.com/2026/12/github-confirms-enterprise-customer.html" target="_blank" rel="noopener noreferrer">GitHub confirms enterprise customer data stolen, scope larger than first reported (The Hacker News)</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/github-says-hackers-breached-4-300-internal-repos-in-may-incident/" target="_blank" rel="noopener noreferrer">GitHub says hackers breached 4,300 internal repos in May incident (BleepingComputer)</a></li>
+<li><a href="https://www.neowin.net/news/githubs-may-2026-data-breach-was-bigger-than-it-first-reported/" target="_blank" rel="noopener noreferrer">GitHub's May 2026 data breach was bigger than it first reported (Neowin)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
