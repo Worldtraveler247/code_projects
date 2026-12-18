@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Saturday, December 19, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 19, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Saturday, December 19, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Gainsight Salesforce OAuth Token Breach</h2>
+        
+            
+            <p>If your company connects third-party apps to Salesforce — and almost every enterprise does — this incident is the one to know cold. In November 2025, Salesforce issued a security advisory after it caught unusual activity flowing through connected apps published by Gainsight, a customer-success platform used to manage renewals and account health. Here's why you should care even if you've never heard of Gainsight: the attackers never touched Salesforce's own code. They walked in through a trusted integration instead.</p>
+<p>Here's how the chain worked. Weeks earlier, a separate breach at a company called Salesloft compromised its Drift chat integration and exposed a set of OAuth tokens and secrets. OAuth, spelled out, is Open Authorization — the standard that lets one app access your data in another app without ever seeing your password. According to Google's Threat Intelligence Group and multiple outlets including BleepingComputer and TechRepublic, the attackers — a group tracked as ShinyHunters — reused material from that Drift breach to pivot into Gainsight's own systems. From there, they abused the OAuth tokens Gainsight's connected apps held for customer Salesforce accounts, and Salesforce detected API calls coming from IP addresses that were never on the allow list.</p>
+<p>Salesforce's response was fast and specific: it revoked every active access and refresh token tied to Gainsight-published apps, pulled those apps from the AppExchange marketplace, and said plainly there was no indication the Salesforce platform itself had a vulnerability. Google's threat researchers estimated the blast radius at over two hundred Salesforce instances; the attackers themselves claimed access to roughly 285.</p>
+<p>So what was the actual root cause? According to Gainsight's own account of its remediation, a lot of those OAuth refresh tokens had no forced expiration — some had effectively been valid for years. A refresh token that never expires is a credential that never has to be stolen twice. Gainsight's fix afterward was to move to automatic token rotation and tighter refresh-token protection — in plain terms, making sure a stolen token goes stale instead of staying useful forever.</p>
+<p>Here's my read: this is a textbook third-party risk cascade. One vendor's breach became a second vendor's breach became hundreds of companies' exposure, and the common thread at every hop was a long-lived credential nobody was rotating. A senior cloud security engineer looking at this would flag the same pattern anywhere they see it — an AWS IAM access key with no rotation policy, a Kubernetes service account token mounted with no expiry, an API key sitting in a connected app for years. The fix a senior engineer pushes for isn't just revoking tokens after the fact; it's building in short token lifetimes and automatic rotation from day one, so a stolen credential has a shelf life measured in hours, not years.</p>
+<p>Three stories mattered here today, and this was the clearest one: trust in a vendor is not the same as trust in that vendor's credential hygiene — and in cloud security, you have to verify both.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Earlier in 2025</td>
+<td>A breach at Salesloft compromises its Drift chat integration, exposing OAuth tokens and secrets later linked to this incident</td>
+</tr>
+<tr>
+<td>November 19, 2025</td>
+<td>Salesforce publishes a security advisory describing &quot;unusual activity&quot; involving Gainsight-published connected apps, citing API calls from non-allowlisted IP addresses</td>
+</tr>
+<tr>
+<td>November 19, 2025</td>
+<td>Salesforce revokes all active access and refresh tokens tied to Gainsight-published applications and temporarily removes those apps from the AppExchange</td>
+</tr>
+<tr>
+<td>November 20–21, 2025</td>
+<td>Google's Threat Intelligence Group (GTIG) and Mandiant estimate the impact at 200+ Salesforce instances; the threat actor group ShinyHunters separately claims access to roughly 285 instances — reporting differs on which figure is authoritative, since neither is a Salesforce-confirmed count</td>
+</tr>
+<tr>
+<td>November 2025 (following days)</td>
+<td>Gainsight pulls its app from the HubSpot Marketplace as a precaution, revokes Zendesk connector access, and engages a third-party forensics firm alongside Salesforce</td>
+</tr>
+<tr>
+<td>Following weeks</td>
+<td>Gainsight publishes its own account of remediation, describing a move to automatic OAuth token rotation and refresh-token protection after acknowledging many tokens had exceptionally long lifetimes</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>OAuth refresh tokens issued to a third-party connected app had no enforced expiration, with some reportedly valid for years</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>2</td>
+<td>No IP allowlisting or anomaly-based blocking stopped API calls from unrecognized source addresses before Salesforce's detection caught them after the fact</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A connected app retained broad, standing OAuth scope to customer Salesforce data well beyond any single transaction's need</td>
+<td>AC-6 — Least Privilege</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Stolen secrets from one vendor's breach (Salesloft/Drift) were reusable to compromise a second, unrelated vendor's (Gainsight's) access to shared downstream customers, with no cross-organization control limiting that reuse</td>
+<td>SR-3 — Supply Chain Controls and Processes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Detection of the anomalous API activity relied on after-the-fact log review rather than continuous automated alerting on connected-app behavior</td>
+<td>AU-6 — Audit Review, Analysis, and Reporting</td>
+</tr>
+<tr>
+<td>6</td>
+<td>No periodic re-authorization or lifecycle review process existed to catch and rotate long-lived third-party tokens before they became a standing liability</td>
+<td>AC-2 — Account Management</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Salesforce's own detection pipeline is what turned this into a contained, disclosed incident instead of an open-ended breach: identifying API calls from non-allowlisted IP addresses is what surfaced the anomaly in the first place, and that single control — not a prevention mechanism, a detection one — triggered everything that followed. Once flagged, Salesforce's response was scoped correctly: it revoked tokens specifically tied to the Gainsight integration rather than taking a blunter action, and it stated clearly that the core platform had no vulnerability, which kept the response proportional. That distinction matters for an interview answer — being able to say precisely what was and wasn't compromised signals you understand blast radius, not just headlines. Google's Threat Intelligence Group and Mandiant brought independent scale assessment, which gave affected customers a number to act on even before Salesforce or Gainsight finalized their own counts.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.bleepingcomputer.com/news/security/salesforce-investigates-customer-data-theft-via-gainsight-breach/" target="_blank" rel="noopener noreferrer">Salesforce Security Advisory coverage — &quot;Salesforce investigates customer data theft via Gainsight breach&quot;</a> (primary — quotes Salesforce's advisory directly)</li>
+<li><a href="https://www.gainsight.com/blog/how-we-accelerated-a-year-of-security-work-in-weeks/" target="_blank" rel="noopener noreferrer">Gainsight — &quot;How We Accelerated a Year of Security Work in Weeks&quot;</a> (primary — vendor's own remediation account)</li>
+<li><a href="https://thehackernews.com/2025/11/gainsight-expands-impacted-customer.html" target="_blank" rel="noopener noreferrer">Google Threat Intelligence Group coverage — &quot;Gainsight expands impacted customer&quot; scope</a></li>
+<li><a href="https://thehackernews.com/2025/11/salesforce-flags-unauthorized-data.html" target="_blank" rel="noopener noreferrer">The Hacker News — &quot;Salesforce flags unauthorized data access tied to Gainsight apps&quot;</a></li>
+<li><a href="https://www.techrepublic.com/article/news-salesforce-breach-gainsight-apps" target="_blank" rel="noopener noreferrer">TechRepublic — &quot;Salesforce Confirms New Breach Linked to Gainsight Apps&quot;</a></li>
+<li><a href="https://www.recordedfuture.com/blog/salesforce-gainsight-security-incident" target="_blank" rel="noopener noreferrer">Recorded Future — &quot;The Salesforce-Gainsight Security Incident: What You Need to Know&quot;</a></li>
+<li><a href="https://kudelskisecurity.com/research/compromise-of-third-party-application-gainsight-enables-salesforce-oauth-token-abuse" target="_blank" rel="noopener noreferrer">Kudelski Security — &quot;Compromise of Third-Party Application Gainsight Enables Salesforce OAuth Token Abuse&quot;</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — internet-facing edge exploitation has run three times in the last two weeks (Veeam, FortiWeb, GoAnywhere), so the next entry should favor a fresh software-supply-chain or operational/change-management incident not yet covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Enforce Full-Disk Encryption on Every End-User Device</h2>
+        
+            <h3>The Advice</h3>
+            <p>Turn on full-disk encryption for every laptop, desktop, and mobile device in the organization, and verify encryption status centrally through your device management tool — never take an employee's word for it.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A laptop without full-disk encryption is a filing cabinet with no lock. If it's lost or stolen, anyone who gets the drive can pull it out, mount it on another machine, and read every file on it, completely bypassing the operating system's login screen. The password a user types every morning protects nothing once the physical disk itself is in someone else's hands.</p>
+<p>This is exactly the incident class that has generated some of the most common and most preventable data breaches on record: a laptop stolen from a car, a back seat, or an unlocked office, carrying an unencrypted drive full of customer records, employee data, or health information. Regulators who investigate healthcare and financial breaches routinely point to a missing, basic control — encryption — as the difference between an unfortunate theft and a reportable breach. CIS Controls v8 addresses this directly in Safeguard 3.6, &quot;Encrypt Data on End-User Devices,&quot; which applies to laptops, desktops, workstations, and mobile devices alike, and NIST's dedicated guide on the subject, SP 800-111, treats storage encryption as a primary, baseline control for protecting data on exactly these kinds of devices.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Turn on platform-native encryption by default</strong>, pushed through your device management tool: BitLocker on Windows, FileVault on macOS, LUKS/dm-crypt on Linux. Make it part of the standard build image, not a setting someone has to remember to enable.</li>
+<li><strong>Escrow every recovery key centrally.</strong> Never let the only copy of a recovery key sit on the device itself or in an employee's personal notes — store it in your management platform (Intune, Jamf, Active Directory) so you can recover a locked-out device without wiping it.</li>
+<li><strong>Enforce it as a compliance gate, not a suggestion.</strong> Configure conditional access so a device reporting as unencrypted loses access to corporate email and resources until it's fixed — don't rely on a policy document nobody checks against.</li>
+<li><strong>Cover removable media too.</strong> Require encryption on USB drives and external disks that carry sensitive data; a fully encrypted laptop with an unencrypted backup drive next to it solves nothing.</li>
+<li><strong>Verify continuously, not at enrollment.</strong> Pull an encryption-status compliance report from your MDM on a recurring schedule, and periodically confirm on a sample device that the recovery key on file actually works — a stale or wrong key is as bad as no encryption at all.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Encryption will slow down our machines.&quot; The senior-engineer rebuttal: every device bought in the last decade has hardware-accelerated AES built into its processor, so the real-world performance hit is negligible — users typically can't tell the difference. Compare that nonexistent slowdown to the cost of one stolen, unencrypted laptop showing up in a breach report.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisecurity.org/controls/v8" target="_blank" rel="noopener noreferrer">CIS Critical Security Controls Version 8</a> — Safeguard 3.6, &quot;Encrypt Data on End-User Devices&quot;</li>
+<li><a href="https://csrc.nist.gov/pubs/sp/800/111/final" target="_blank" rel="noopener noreferrer">NIST SP 800-111 — Guide to Storage Encryption Technologies for End User Devices</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Error Budgets</h2>
+        
+            
+            <p>Here's an idea that sounds like finance jargon but is actually one of the sharpest tools in cloud operations: the error budget. If you've only ever heard reliability talked about as &quot;we need five nines of uptime,&quot; this is the piece that's missing.</p>
+<p>An error budget flips the question. Instead of treating downtime as pure failure, you start from your service level objective — the target you've promised, say 99.9% availability over a month — and you calculate the allowed failure on the other side of that number. 99.9% uptime over thirty days works out to roughly 43 minutes of downtime you're allowed to spend. That 43 minutes is the budget. It's not a target to avoid completely; it's a resource to spend deliberately.</p>
+<p>Why does this matter in production? Because it turns an argument that used to be purely political — ship the new feature now, or play it safe and wait — into a number both sides can look at. If the budget's nearly full, meaning there's barely been any downtime, that's a green light to ship faster and take more risk, because there's room to spend. If the budget's already burned down to nothing from a rough few weeks, that's the signal to freeze risky changes and spend engineering time on stability instead, not because someone's being cautious, but because the number says so.</p>
+<p>The senior-level catch is this: a lot of teams write an SLO and never build the budget math on top of it, so it just becomes a vanity number nobody enforces. The real value only shows up when burning the budget actually changes behavior — triggering a deploy freeze, or forcing a retro before anyone ships again.</p>
+<p>Think of it like a monthly allowance for a teenager. The rule was never &quot;spend zero dollars.&quot; It was &quot;here's your limit, spend it on what matters to you, and once it's gone, it's gone until next month.&quot; An error budget works exactly the same way, just denominated in minutes of downtime instead of dollars.</p>
+<p>A good way to open this with a teammate: next time someone proposes a risky deploy, ask whether anyone's actually checked the error budget first, or whether the team's still just going on gut feel.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>An error budget is just 100% minus your service level objective, converted into actual allowed downtime, like 43 minutes a month at 99.9%.</li>
+<li>Spending the budget deliberately — on faster releases and riskier changes — is the point; an error budget that never gets spent means the team is over-engineering reliability it didn't need.</li>
+<li>The real discipline is enforcement: a burned-down budget should trigger an actual deploy freeze, not just a slide in a retro deck nobody acts on.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If the error budget resets every month, what stops a team from just blowing through it in week one and coasting the rest of the month?&quot;</strong></p>
+<p>My answer: nothing stops that mechanically, which is exactly why the error budget has to come with an enforcement policy, not just a dashboard. If a team burns the whole budget in week one, the policy should trigger a deploy freeze immediately, not wait for the month to end — otherwise the budget is just a reporting metric instead of a behavior-changing one. I'd also point out that burn rate matters more than the raw remaining number: a team burning budget ten times faster than the month allows is heading for an outage well before the thirty days are up, so the alerting should be on the rate of spend, not just the balance.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Cisco just disclosed a flaw with the worst score a vulnerability can get, and attackers are already using it against real networks. If your organization runs a Cisco ASA or Firepower Threat Defense firewall for remote-access VPN, this is for you. Two stories today: one single flaw rated a perfect 10, and the record-sized patch list it arrived inside of.</p>
+<p>Start with the Cisco bug. On December 16th, Cisco disclosed CVE-2026-131524, a flaw in the VPN web server built into both ASA and FTD software, rated 10.0 out of 10 — the maximum possible score. According to the Canadian Centre for Cyber Security's advisory and Cisco's own guidance, a remote attacker needs no valid login at all to run code as root on the device, or simply crash it, and that holds true on any affected box running SSL VPN or IKEv2 remote-access VPN with client services turned on. Cisco's own product security team says it's already seeing exploitation in the wild, and the fix list spans well over a hundred ASA releases and dozens of FTD releases — this isn't a narrow edge case, it's most of what's still sitting in the field. My take: a firewall is supposed to be the thing standing between the internet and your network, so a bug that hands over root with zero credentials isn't just another patch — it's a rebuild-your-trust-model moment for anything that box was protecting.</p>
+<p>Which brings us to the bigger picture. That Cisco flaw landed as one entry inside the largest single addition the Cybersecurity and Infrastructure Security Agency, or CISA, has ever made to its Known Exploited Vulnerabilities catalog — twenty-two flaws in one day, spanning Cisco, F5, Zyxel, Veeam, and more, according to CISA's own alert. Eighteen of those twenty-two carry the same brutal deadline: federal civilian agencies have to fix them by December 19th, just three days after they were listed. Here's why that number matters to you even outside government: when a list that size drops at once, the instinct is to work it top to bottom — and that's exactly backwards. My read: a senior engineer triages by exposure first, asking which of these twenty-two are even reachable from the internet in their own environment, then by blast radius — a firewall or VPN gateway outranks a document-server plugin every time, no matter where either one sits alphabetically.</p>
+<p>So here's the through-line tonight: scale doesn't change the method — it just punishes teams that don't already have one.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/news-events/alerts/2026/12/16/cisa-adds-22-known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — CISA Adds 22 Known Exploited Vulnerabilities to Catalog (December 16, 2026)</a> (primary)</li>
+<li><a href="https://cyber.gc.ca/en/alerts-advisories/cisco-security-advisory-av26-1273" target="_blank" rel="noopener noreferrer">Canadian Centre for Cyber Security — Cisco security advisory (AV26-1273)</a> (primary)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/cisco-warns-of-max-severity-asa-ftd-firewall-flaw-exploited-in-attacks" target="_blank" rel="noopener noreferrer">BleepingComputer — Cisco warns of max-severity ASA, FTD firewall flaw exploited in attacks</a></li>
+<li><a href="https://thehackernews.com/2026/12/cisco-discloses-actively-exploited-cvss.html" target="_blank" rel="noopener noreferrer">The Hacker News — Cisco discloses actively exploited CVSS 10.0 ASA/FTD VPN flaw</a></li>
+<li><a href="https://securityaffairs.com/205774/security/u-s-cisa-adds-a-record-breaking-22-vulnerabilities-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">Security Affairs — U.S. CISA adds a record-breaking 22 vulnerabilities to its Known Exploited Vulnerabilities catalog</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
