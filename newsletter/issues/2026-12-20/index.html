@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Sunday, December 20, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 20, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Sunday, December 20, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>British Airways 2017 IT Power Outage</h2>
+        
+            
+            <p>If you've ever been told &quot;we don't need a disaster recovery site, we've got backup power&quot; — this is the incident that proves why that sentence doesn't hold up. On a bank holiday Saturday in May 2017, British Airways' entire IT operation went dark, and nobody at the company could say with full certainty, even weeks later, exactly why.</p>
+<p>Here's how it unfolded. On May 27th, a power supply issue struck a British Airways data center near Heathrow. According to the airline's own account, reported directly by The Register, the power didn't just fail — it came back in what BA itself called an &quot;uncontrolled&quot; way, and the resulting surge physically damaged IT equipment. That one event took down check-in, baggage, and flight-ops systems across the airline's entire network, not just at one airport.</p>
+<p>The fallout was immediate. British Airways canceled 479 flights — about 59 percent of its schedule — on the first day alone, and another 193 the day after, stranding roughly 75,000 passengers at Heathrow and Gatwick over the holiday weekend, according to reporting from NPR and Fortune. It took BA the better part of three days to fully recover.</p>
+<p>Here's where it gets uncomfortable for BA's version of events. Days later, National Grid and the local electricity distributor publicly disputed the power-surge explanation, saying no transmission-level fault occurred in that area — meaning, if there was a surge, it most likely originated inside BA's own facility, not from the public grid. Reporting differs on exactly what happened at the hardware level, and BA never fully resolved that disagreement in public. What everyone does agree on is this: whatever caused the surge, the backup power systems that were supposed to protect against exactly this kind of event did not do their job.</p>
+<p>What actually contained this was surprisingly little. Flight safety itself was never at risk, because the failure was confined to ground IT systems, not the aircraft systems in the air. But on the ground, there was no seamless failover — BA had to recover manually, flight by flight, over days.</p>
+<p>A senior engineer looking at this flags the same lesson anywhere they see a &quot;backup&quot; that's never actually been tested under a real failure: a bank holiday weekend is precisely when change windows get skipped and staffing gets thin, which is exactly when an uncontrolled power event is most likely to go unmanaged. A UPS or generator you haven't tested failing over under load is not a control — it's a hope.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>May 27, 2017 (Saturday)</td>
+<td>A power supply failure hits a British Airways data center near Heathrow; BA says power was restored in an &quot;uncontrolled&quot; way, causing a surge that damaged IT systems</td>
+</tr>
+<tr>
+<td>May 27, 2017</td>
+<td>BA cancels 479 flights — about 59% of its schedule — at Heathrow and Gatwick</td>
+</tr>
+<tr>
+<td>May 28, 2017</td>
+<td>BA cancels a further 193 flights, about 23% of its schedule, as recovery continues</td>
+</tr>
+<tr>
+<td>May 29, 2017</td>
+<td>BA says operations are &quot;returning to normal&quot; after roughly 75,000 passengers were affected over the weekend</td>
+</tr>
+<tr>
+<td>June 2, 2017</td>
+<td>National Grid and the local electricity distribution operator publicly dispute BA's power-surge account, saying no transmission-level fault occurred in the area</td>
+</tr>
+<tr>
+<td>June 2017 (reported later)</td>
+<td>IAG CEO Willie Walsh estimates the total cost of the outage at approximately £80 million</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Power was restored to the data center in an &quot;uncontrolled&quot; manner with no documented, tested restoration procedure</td>
+<td>CM-3 — Configuration Change Control</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Backup/UPS systems did not isolate IT equipment from the surge they were specifically there to protect against</td>
+<td>PE-11 — Emergency Power</td>
+</tr>
+<tr>
+<td>3</td>
+<td>No alternate processing site took over check-in, baggage, or flight-ops systems while the primary facility was down</td>
+<td>CP-7 — Alternate Processing Site</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Recovery required days of manual, flight-by-flight reconstruction rather than a tested contingency/recovery procedure</td>
+<td>CP-10 — System Recovery and Reconstitution</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Insufficient facility-level monitoring left even the root cause of the surge unresolved and publicly disputed weeks later</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Flight safety itself never entered the equation — the failure was confined to ground IT systems, and aircraft already in the air or on approach were never at risk, because flight-safety-critical avionics and air traffic control sit on entirely separate systems from airline check-in and ops software. That separation is the one thing that kept a brutal customer-service failure from becoming something far worse, and it's worth naming out loud: a senior engineer points to boundaries like that — what's isolated from what — rather than just reciting how bad the outage was.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.theregister.co.uk/2017/06/02/british_airways_data_centre_configuration" target="_blank" rel="noopener noreferrer">The Register — BA IT systems failure: Uninterruptible Power Supply was interrupted</a> (primary)</li>
+<li><a href="https://www.npr.org/sections/thetwo-way/2017/05/29/530587512/on-day-3-of-cancellation-chaos-british-airways-edges-closer-to-recovery" target="_blank" rel="noopener noreferrer">NPR — On Day 3 Of Cancellation Chaos, British Airways Edges Closer To Recovery</a></li>
+<li><a href="https://www.pcworld.com/article/3198854/power-surge-at-british-airways-data-center-causes-flight-chaos.html" target="_blank" rel="noopener noreferrer">PCWorld — Power surge at British Airways data center causes flight chaos</a></li>
+<li><a href="https://www.bankinfosecurity.com/british-airways-blames-power-surge-for-massive-outage-a-9953" target="_blank" rel="noopener noreferrer">Bank Info Security — British Airways Blames Power Surge for Massive Outage</a></li>
+<li><a href="https://www.itpro.com/strategy/28728/a-power-surge-caused-british-airways-it-outage" target="_blank" rel="noopener noreferrer">ITPro — A power surge caused British Airways' IT outage</a></li>
+<li><a href="https://www.travelweek.ca/news/british-airways-estimates-cost-recent-outage-80-million/" target="_blank" rel="noopener noreferrer">Travel Week — British Airways estimates cost of recent IT outage at £80 million</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — operational/change-management just ran, so the next entry should favor a fresh identity/credential-compromise or AI/agent-security incident not yet covered in this folder.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Deploy an Enterprise Password Manager and Ban Password Reuse</h2>
+        
+            <h3>The Advice</h3>
+            <p>Give every employee an enterprise password manager, require it to generate a unique random password for every account, and treat any reused or manager-visible-as-weak password as a finding to fix, not a habit to tolerate.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Password reuse turns one small breach into many large ones. When a person uses the same password on a low-value forum account and their corporate email, a breach of that forum hands an attacker a working credential for the company. Attackers automate this: they take breach dumps full of real email-and-password pairs and try them against banking sites, cloud consoles, and corporate single sign-on portals. This is credential stuffing, and it works precisely because people reuse passwords across unrelated sites. It does not require phishing, malware, or a zero-day; it only requires that a password was reused somewhere that later got breached.</p>
+<p>A password manager removes the reason to reuse anything. It generates a long, random, unique password for every single site and remembers it, so the user never has to. CISA's own guidance on requiring strong passwords recommends exactly this: that organizations provide an enterprise-level password manager so employees aren't stuck memorizing dozens of strong passwords, and that strong, unique passwords get paired with multi-factor authentication. NIST's current digital identity guidelines (SP 800-63B-4) back this up from the technical side, requiring that verifiers allow password managers and autofill, and that they permit pasting a password when autofill isn't available, specifically so password manager use isn't accidentally blocked by a login form.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Roll out an enterprise password manager org-wide</strong> with centralized licensing and admin visibility, not a patchwork of personal, unmanaged tools.</li>
+<li><strong>Set policy that every account gets a manager-generated password</strong> — long, random, and unique — rather than one the employee invented and might reuse.</li>
+<li><strong>Turn on the manager's weak-and-reused-password report</strong> and treat it like a vulnerability scan: route flagged accounts to the employee for rotation on a deadline, not an optional suggestion.</li>
+<li><strong>Pair it with MFA everywhere it's supported</strong>, so a leaked password alone still isn't enough to get in — CISA frames strong unique passwords and MFA as a package, not alternatives.</li>
+<li><strong>Verify adoption, don't assume it</strong>, by pulling the admin dashboard's coverage report monthly: what fraction of employees are actively using the vault versus still typing passwords from memory, and follow up with anyone still at zero.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Employees will push back on being forced into a new tool.&quot; The senior-engineer rebuttal: the password manager is less friction than the status quo, not more — autofill is faster than typing and remembering a password, and it removes the mental burden of inventing new passwords entirely. The actual friction employees feel today is reset requests after reused credentials get breached elsewhere, and that cost lands on IT, not on them.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/require-strong-passwords" target="_blank" rel="noopener noreferrer">CISA - Require Strong Passwords</a></li>
+<li><a href="https://www.cisa.gov/secure-our-world/use-strong-passwords" target="_blank" rel="noopener noreferrer">CISA - Use Strong Passwords (Secure Our World)</a></li>
+<li><a href="https://pages.nist.gov/800-63-4/sp800-63b/authenticators" target="_blank" rel="noopener noreferrer">NIST SP 800-63B-4 - Digital Identity Guidelines: Authentication and Authenticator Management</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Why Auto Scaling Doesn&#39;t Protect You From a Bad Deploy</h2>
+        
+            
+            <p>Here's a phrase that sounds like a safety net but isn't one on its own: auto scaling. If you've ever heard someone say &quot;don't worry, it's auto scaled, it'll heal itself&quot; — that sentence is only half true, and the other half is exactly where outages come from.</p>
+<p>Auto scaling, in plain English, is a cloud feature that watches a fleet of servers and adds or removes instances based on load or health checks. If a server starts failing those checks, auto scaling kills it and launches a replacement. That part is genuinely useful.</p>
+<p>Here's the senior-level catch: auto scaling replaces an unhealthy instance with more copies of whatever version you told it to run right now. If that version is the bad one — a broken config, a deploy that passes a shallow health check but is quietly wrong — auto scaling doesn't rescue you. It kills the visibly-struggling servers and replaces them with fresh copies of the same mistake, sometimes faster than a human can roll back, because the system is now actively healing toward the broken state.</p>
+<p>Think of it like a restaurant manager who, the moment one cook burns a dish, immediately tells every other cook to start using that same recipe. The system isn't broken — it's working exactly as designed. The problem is what it's designed to converge toward.</p>
+<p>That's why a senior engineer treats auto scaling and deployment safety as two separate problems. Auto scaling handles capacity and crash recovery. It does nothing for &quot;the new version itself is wrong&quot; — that's what a canary release, a health check tied to real application behavior instead of just &quot;the process is running,&quot; and a fast rollback plan are actually for.</p>
+<p>So here's a line worth opening with next time a teammate says a service is fine because it's auto scaled: ask what happens if the thing it's scaling out is the bug itself.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Auto scaling solves capacity and crash recovery, not deployment correctness — those are two separate problems that get confused constantly.</li>
+<li>A health check that only confirms &quot;the process is running&quot; will happily pass a server that's alive but doing the wrong thing.</li>
+<li>Auto scaling during a bad rollout can make an outage worse, not better, because it accelerates convergence toward the broken version.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If auto scaling can make a bad deploy worse, why do people still treat it as a safety feature?&quot;</strong></p>
+<p>My answer: because most of the time, the thing failing is infrastructure-level — a crashed process, an unresponsive host — and auto scaling handles that case perfectly, so it earns people's trust. The mental model breaks down specifically for application-level bugs that still pass a shallow health check, and that's a rarer failure mode, so the habit of separating &quot;is it up&quot; from &quot;is it correct&quot; never gets built. I'd rather build that separation in before I need it — a canary stage and a health check tied to real behavior — than relearn the distinction during an incident.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>A Microsoft flaw patched almost two weeks ago is still being turned into ransomware right now, and the patch alone won't save you. If you run IIS or classic ASP.NET anywhere in your environment, this is for you. Two stories today: that ongoing exploitation, and a pair of Kubernetes bugs that show how far a single misconfigured permission can actually reach.</p>
+<p>Start with the Microsoft flaw. On December 8th, Microsoft disclosed CVE-2026-142748 — researchers call it NemesIIS — a critical, pre-authentication code-injection bug in the ASP.NET runtime compilation pipeline that ships inside the .NET Framework, scoring 9.8 out of 10. Classic ASP.NET on IIS is affected; ASP.NET Core and .NET 5 and later are not. According to Palo Alto Networks' Unit 42 and BleepingComputer, attackers moved fast: Unit 42 tracked exploitation leading straight to ransomware deployment on a vulnerable Exchange server, with a ransom note matching the &quot;Sorry&quot; ransomware family, and Dark Reading, citing ESET, reported a separate case where attackers deployed Weaxor ransomware just 57 seconds after the exploit landed. CISA has since added the flaw to its Known Exploited Vulnerabilities catalog. Here's the part that should worry you even if you've already patched: researchers are warning that installing the update doesn't remove a web shell an attacker already planted, and it doesn't invalidate ASP.NET machine keys that may already be stolen. My take: patching stops the door from opening again, but it does nothing about a key an attacker already copied — if this touched your environment, rotating those machine keys and hunting for persistence matters more than confirming a version number changed.</p>
+<p>Next up, Kubernetes. On December 8th, the Kubernetes Security Response Committee disclosed two high-severity bugs: CVE-2026-124275 in kube-apiserver, rated 8.0, and CVE-2026-126533 in the kube-controller-manager's garbage collector, rated 8.8. Both were fixed within a day, on December 9th, across several patch releases. According to the published analysis, exploiting either one requires an account that already has permission to write CustomResourceDefinitions. My read: that's the senior-engineer tripwire right there — a cluster is only as safe as who's allowed to write CRDs, and most teams have never actually audited who holds that permission.</p>
+<p>So here's the through-line tonight: a patch fixes the door, not what already walked through it before you closed it.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748" target="_blank" rel="noopener noreferrer">Unit 42 (Palo Alto Networks) — NemesIIS (CVE-2026-142748) analysis</a> (primary)</li>
+<li><a href="https://bleepingcomputer.com/news/security/nemesiis-exploitation-from-reconnaissance-to-ransomware" target="_blank" rel="noopener noreferrer">BleepingComputer — NemesIIS: Exploitation From Reconnaissance to Ransomware</a></li>
+<li><a href="https://darkreading.com/vulnerabilities-threats/critical-microsoft-nemesiis-flaw-active-exploitation" target="_blank" rel="noopener noreferrer">Dark Reading — Critical Microsoft 'NemesIIS' Flaw Under Active Exploitation</a></li>
+<li><a href="https://darkreading.com/vulnerabilities-threats/nemesiis-exploitation-surges-attackers-asp-net-keys" target="_blank" rel="noopener noreferrer">Dark Reading — NemesIIS Exploitation Surges as Attackers Hunt for ASP.NET Keys</a></li>
+<li><a href="https://computingforgeeks.com/kubernetes-cve-2026-124275-126533-check-patch/" target="_blank" rel="noopener noreferrer">ComputingForGeeks — Kubernetes CVE-2026-124275 &amp; CVE-2026-126533: Check &amp; Patch</a> (primary — relays the Kubernetes Security Response Committee's own advisory)</li>
+<li><a href="https://www.fosslinux.com/165228/kubernetes-kube-apiserver-rce-cve-2026-124275.htm" target="_blank" rel="noopener noreferrer">FOSS Linux — Kubernetes kube-apiserver RCE CVE-2026-124275</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
