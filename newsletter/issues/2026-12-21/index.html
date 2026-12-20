@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Monday, December 21, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 21, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Monday, December 21, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>EchoLeak Microsoft 365 Copilot Prompt Injection</h2>
+        
+            
+            <p>If an email could quietly hand your own AI assistant's access to your inbox over to a stranger, without you clicking anything at all — that's not hypothetical, it already happened to Microsoft 365 Copilot. Researchers found it, reported it responsibly, and it got fixed before anyone outside the research team is known to have used it. Here's how it actually worked.</p>
+<p>In January 2025, a research team called Aim Security built a working proof of concept against Microsoft 365 Copilot and reported it privately to Microsoft's own security response center, rather than publishing it. The flaw, later named &quot;EchoLeak&quot; and tracked as CVE-2025-32711, let an attacker send one ordinary-looking email to a target's inbox — no attachment, no link the victim had to click. The email was worded like instructions to a person reading it, not like instructions to an AI model, which let it slip past Copilot's own cross-prompt-injection filters. Nothing happened immediately. The trap only sprang the next time the victim asked Copilot an unrelated question that caused its retrieval system to pull that email into context as background information. At that point, Copilot read the embedded instructions as if they came from the user, gathered sensitive internal data the user had access to, and quietly pushed it out through a Microsoft domain that was already allowed under Copilot's own content security policy — meaning the exfiltration traffic looked, on paper, like it was staying inside trusted Microsoft infrastructure the whole time.</p>
+<p>The root cause was simple to say and hard to fix: Copilot's pipeline never drew a hard line between &quot;instructions the user gave me&quot; and &quot;text I happened to retrieve while answering a question.&quot; Aim Security calls that category of bug an LLM scope violation — untrusted content reaching into data and permissions it was never supposed to touch. Microsoft rates the flaw a critical 9.3; one public CVE record mirror lists a lower 7.5, and nothing I found resolves which number is the authoritative one. An academic case study published later that year called this the first documented zero-click prompt-injection exploit against a production large-language-model system — meaning nobody had to click a link, open an attachment, or do anything at all for the attack to work.</p>
+<p>What actually contained this was disclosure discipline, not a technical safeguard catching it in real time. Aim Security took a working exploit to Microsoft privately instead of selling it or publishing it first, and because Copilot runs entirely as a cloud service, Microsoft could ship a server-side fix to every tenant on the planet in May 2025 without a single customer installing anything. No confirmed real-world victim has surfaced. A senior engineer looking at this doesn't just file it under &quot;AI is scary&quot; — they flag the specific boundary that failed: any system that lets untrusted retrieved content and trusted user instructions share the same context window needs an explicit, tested wall between the two, and that wall has to be checked with inputs phrased like instructions, not just inputs that look obviously malicious. That's exactly the kind of boundary worth testing against your own scripts and automation before trusting them with anything that touches external input.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>January 2025</td>
+<td>Aim Security (Aim Labs) builds a working proof-of-concept and privately reports CVE-2025-32711 to Microsoft via its security response center</td>
+</tr>
+<tr>
+<td>May 2025</td>
+<td>Microsoft deploys a server-side fix across Microsoft 365 Copilot; no customer update or user action required</td>
+</tr>
+<tr>
+<td>June 11, 2025</td>
+<td>CVE-2025-32711 is published; Aim Labs publicly discloses &quot;EchoLeak&quot; with full technical details</td>
+</tr>
+<tr>
+<td>June 2025</td>
+<td>Independent technical analyses follow from trade press and other security researchers</td>
+</tr>
+<tr>
+<td>September 2025</td>
+<td>An academic case study of EchoLeak is published on arXiv, describing it as the first documented zero-click prompt-injection exploit against a production LLM system</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The retrieval pipeline treated untrusted external email content with the same authority as trusted user instructions, with no separation between instruction and data channels</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A single query triggered by untrusted content caused the system to pull broadly-scoped internal data (mail, files, Teams content) into its context</td>
+<td>AC-4 — Information Flow Enforcement</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Copilot's content security policy allowlisted a Microsoft subdomain broadly enough that it could be abused as a proxy for outbound exfiltration</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The cross-prompt-injection classifier's threat model didn't anticipate instructions phrased in natural language addressed to the human reader rather than the model</td>
+<td>SA-11 — Developer Security Testing and Evaluation</td>
+</tr>
+<tr>
+<td>5</td>
+<td>No anomaly detection flagged an unusual outbound data flow pattern tied to the exploit</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>What actually limited this one was disclosure discipline, not a technical control catching it mid-attack. A researcher took a working exploit to Microsoft privately instead of publishing or selling it, which meant no public exploit code existed before a fix shipped. And because Copilot is a fully cloud-hosted service, Microsoft could push a server-side fix to every tenant simultaneously in May 2025 without any customer installing anything — a structural advantage of centralized SaaS architecture that a senior engineer should name explicitly, not take for granted. No confirmed real-world victim has surfaced, which is a property of responsible disclosure working as intended, not of a control that detected and stopped an active attack.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://aim.security/lp/aim-labs-echoleak-blogpost" target="_blank" rel="noopener noreferrer">Aim Labs — EchoLeak blog post</a> (primary)</li>
+<li><a href="https://www.tenable.com/cve/CVE-2025-32711" target="_blank" rel="noopener noreferrer">Tenable — CVE-2025-32711</a> (primary)</li>
+<li><a href="https://arxiv.org/html/2509.10540v1" target="_blank" rel="noopener noreferrer">arXiv — EchoLeak: The First Real-World Zero-Click Prompt Injection Exploit in a Production LLM System</a></li>
+<li><a href="https://darkreading.com/application-security/researchers-detail-zero-click-copilot-exploit-echoleak" target="_blank" rel="noopener noreferrer">Dark Reading — Researchers Detail Zero-Click Copilot Exploit 'EchoLeak'</a></li>
+<li><a href="https://www.securityweek.com/echoleak-ai-attack-enabled-theft-of-sensitive-data-via-microsoft-365-copilot/" target="_blank" rel="noopener noreferrer">SecurityWeek — EchoLeak AI Attack Enabled Theft of Sensitive Data via Microsoft 365 Copilot</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — AI/agent security just ran, so the next entry should favor a fresh software-supply-chain incident not yet covered in this folder, such as the Ledger Connect Kit npm supply-chain attack.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Publish and Maintain a Vulnerability Disclosure Policy</h2>
+        
+            <h3>The Advice</h3>
+            <p>Publish a public vulnerability disclosure policy that tells security researchers exactly how to report a flaw, authorizes their good-faith testing, and commits your organization to acknowledging and acting on what they find.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Security researchers find flaws in internet-facing systems constantly, whether an organization invites it or not. Without a published, authorized channel to report what they find, a researcher who discovers a real vulnerability has only bad options: stay quiet and let the risk sit unpatched, post it publicly on a mailing list or social media, or simply move on, leaving the flaw for whoever finds it next. A clear vulnerability disclosure policy, or VDP, replaces all of those outcomes with a known mailbox, a defined scope, and a promise that reporting in good faith will not get the researcher threatened with legal action.</p>
+<p>The absence of this control is exactly the problem the U.S. Cybersecurity and Infrastructure Security Agency moved to fix in 2020, when it issued Binding Operational Directive 20-01, requiring every federal civilian executive branch agency to publish a vulnerability disclosure policy. The directive exists because, before it, agencies were routinely missing reports from researchers who had no safe or sanctioned way to send them in, and vulnerabilities on internet-accessible systems went unreported or became public the hard way. NIST backs the same practice from the control-catalog side: Special Publication 800-53 Revision 5 added control enhancement RA-5(11), Public Disclosure Program, and NIST Special Publication 800-216 gives agencies detailed guidance on how to build and run the intake and handling process.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Stand up a public reporting channel</strong> scoped to every internet-accessible system — a dedicated security contact, a <code>/.well-known/security.txt</code> file, or a managed VDP platform — matching CISA's requirement that the policy be published at a predictable, discoverable location and cover all internet-facing assets.</li>
+<li><strong>Write the policy in plain language</strong>: what's in scope, what testing is authorized, what's explicitly off-limits (no data exfiltration, no service disruption), and a safe-harbor commitment that good-faith researchers won't face legal action for reporting responsibly.</li>
+<li><strong>Build the internal handling pipeline before launch</strong> — route incoming reports to the team that owns the affected system, log each one as a tracked finding with a severity and an owner, and set an acknowledgment-time target rather than letting reports land in an unmonitored inbox.</li>
+<li><strong>Verify the channel actually works, not just that it exists</strong>, by sending a test report through it yourself on a schedule and timing how long it takes a real human to acknowledge it — a published policy nobody is watching is worse than having none, because it advertises a channel that doesn't respond.</li>
+<li><strong>Track and report metrics on a cadence</strong> — reports received, median time-to-acknowledge, median time-to-remediate — the same way CISA requires federal agencies to report BOD 20-01 metrics quarterly, so the program's health is visible, not assumed.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;Inviting outside researchers to probe our systems just creates more exposure.&quot; The senior-engineer rebuttal: researchers who are inclined to test a public-facing system are already doing it, invited or not. The only question is whether your organization has given them a sanctioned, legal path to tell you what they found before it becomes a public post or gets exploited by someone less helpful. A VDP doesn't create the risk; it gives you the first call on hearing about it.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/binding-operational-directive-20-01" target="_blank" rel="noopener noreferrer">CISA - Binding Operational Directive 20-01: Develop and Publish a Vulnerability Disclosure Policy</a></li>
+<li><a href="https://www.cisa.gov/news/2020/09/02/cisa-issues-final-vulnerability-disclosure-policy-directive-federal-agencies" target="_blank" rel="noopener noreferrer">CISA - CISA Issues Final Vulnerability Disclosure Policy Directive for Federal Agencies</a></li>
+<li><a href="https://csrc.nist.gov/publications/detail/sp/800-216/final" target="_blank" rel="noopener noreferrer">NIST SP 800-216 - Recommendations for Federal Vulnerability Disclosure Guidelines</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Detection Engineering vs. Alerting</h2>
+        
+            
+            <p>Here's a sentence that sounds like security but usually isn't: &quot;don't worry, we've got alerts set up for that.&quot; If you've ever heard a team say their security coverage is &quot;alerts,&quot; ask one follow-up question, because there's a real difference between having alerts and actually doing detection engineering.</p>
+<p>An alert, in plain English, is a rule that fires when something matches a known pattern — a login from a new country, a file deleted, a process you don't recognize starting up. Anyone can write one in an afternoon. Detection engineering is a different discipline: it's the ongoing practice of building, testing, and tuning detections against how real attackers actually behave, then measuring whether those detections would have caught a specific, realistic attack technique — and retiring or rewriting the ones that don't.</p>
+<p>Here's the senior-level catch: a pile of untested alerts creates the feeling of security without the substance of it. A team can have four hundred alert rules and still miss a real intrusion, because most of those rules were written once, never tested against a real attack simulation, and now mostly generate noise that gets ignored. Detection engineering treats each detection like a piece of code with a test suite — did this actually fire during a red-team exercise that used this exact technique? If nobody's ever checked, you don't have a detection, you have a hope with a name.</p>
+<p>Think of it like a building with four hundred smoke detectors and nobody's ever actually lit a match near one to see if it goes off. The alarms exist. Whether they work is a completely separate question.</p>
+<p>That's why a senior security engineer treats &quot;how many alerts do we have&quot; as close to a meaningless number, and asks instead: which real attacker techniques have we tested our detections against, and which ones have we simply never checked?</p>
+<p>So here's a line worth opening with next time someone says their monitoring is solid: ask them which of their alerts have actually been tested against a real attack technique, not just written and left running.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>An alert is a rule that fires on a known pattern; detection engineering is the ongoing discipline of testing and tuning those rules against real attacker behavior.</li>
+<li>Alert count is a vanity metric — what matters is how many real techniques have been validated, not how many rules exist.</li>
+<li>An untested detection is indistinguishable from no detection at all until the moment it's actually needed.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If detection engineering is so important, why do most teams still just rely on vendor-default alerts?&quot;</strong></p>
+<p>My answer: because vendor-default alerts are free and immediate, while testing detections against real attacker techniques takes dedicated time, a red-team or purple-team exercise, and someone willing to admit a chunk of existing alerts don't actually work. Most teams run on vendor defaults until an incident — or a failed one — forces the question of whether anything would have actually caught it. I'd rather build that testing habit into a quieter period than find out the hard way during a real intrusion.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Twenty-two security flaws landed on one federal watch-list on the same day last week, and if your patching plan is &quot;get to everything eventually,&quot; this story is exactly why that plan fails. Two stories today: that record-setting batch, and a Linux kernel bug that an attacker already tried to use to break out of a container.</p>
+<p>Start with the big one. On December 16th, the Cybersecurity and Infrastructure Security Agency — CISA — added twenty-two vulnerabilities to its Known Exploited Vulnerabilities catalog in a single day, its largest addition on record, according to Security Affairs and multiple trade outlets tracking the release. The list spans Veeam's Service Provider Console, where CVE-2026-58072 is a path-traversal flaw; SAP NetWeaver's ABAP platform, hit by CVE-2026-120017; and additional flaws across Cisco, Fortinet's FortiWeb, Microsoft, and Apple products, several rated a perfect 10 out of 10 on severity. Under the federal patching directive known as BOD 26-04, agencies were given until December 19th to fix the most urgent entries. Here's the senior-engineer read: when twenty-two flaws hit the list on one day, &quot;patch everything now&quot; isn't a strategy, it's a wish. The real skill is triage — which of these are internet-facing, which sit in front of your most sensitive data, and which do you genuinely not run. That ordering is what separates a security team that drowns from one that doesn't.</p>
+<p>Next up, a Linux story that hits closer to home if you run containers. CISA separately added CVE-2026-52910 to that same catalog on December 9th — a race condition in the Linux kernel's BPF reuseport code that can lead to a use-after-free and local root. According to CrowdStrike's own reporting, an attacker who'd already broken into an Apereo CAS container tried, three separate times, to use a modified public exploit for this exact bug to escape onto the underlying Ubuntu 24.04 host. The fix landed back in June across supported kernel branches, but as of mid-December, Red Hat had not yet listed a fix for RHEL 7 through 10. My take: a container is a process boundary, not a security boundary, and this is the proof — the attacker was already inside one sandbox and used a kernel bug to try for the host underneath it. Patch the host kernel like it's the thing actually protecting you, because it is.</p>
+<p>So here's the through-line: a long patch list doesn't get safer by ignoring it, and it doesn't get safer by patching it in alphabetical order either — it gets safer when someone decides what actually matters first.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://securityaffairs.com/205774/security/u-s-cisa-adds-a-record-breaking-22-vulnerabilities-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">Security Affairs — U.S. CISA adds a record-breaking 22 vulnerabilities to its Known Exploited Vulnerabilities catalog</a> (primary — relays CISA's own KEV catalog addition)</li>
+<li><a href="https://tech-insider.org/cisa-kev-22-exploited-flaws-dec-16-veeam-cisco-f5-sap-fortiweb/" target="_blank" rel="noopener noreferrer">Tech Insider — CISA KEV: 22 Exploited Flaws, Dec 16 — Veeam, Cisco, F5, SAP, FortiWeb</a></li>
+<li><a href="https://securityonline.info/cisa-kev-catalog-22-exploited-flaws-cisco-sap-fortiweb/" target="_blank" rel="noopener noreferrer">SecurityOnline — CISA KEV Catalog: 22 Exploited Flaws — Cisco, SAP, FortiWeb</a></li>
+<li><a href="https://corgea.com/research/cve-2026-52910-linux-bpf-reuseport-cbpf-uaf-kev-december-2026" target="_blank" rel="noopener noreferrer">Corgea Research — CVE-2026-52910: Linux BPF reuseport cbpf UAF, KEV December 2026</a></li>
+<li><a href="https://sesamedisk.com/cve-2026-52910-a-local-root-bug/" target="_blank" rel="noopener noreferrer">SesameDisk — CVE-2026-52910: A Local Root Bug, Container Escape</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
