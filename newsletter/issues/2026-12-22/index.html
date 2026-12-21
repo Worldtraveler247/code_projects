@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Tuesday, December 22, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 22, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Tuesday, December 22, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Ledger Connect Kit Supply Chain Attack</h2>
+        
+            
+            <p>If you've ever pulled in a small, trusted JavaScript library to power a crypto wallet connection, this is the incident that shows how that trust gets weaponized. On December 14, 2023, a single compromised software update silently turned Ledger's own Connect Kit library into crypto-draining malware, running inside dozens of applications whose users had no idea it was even there.</p>
+<p>Here's the chain, according to Ledger's own incident report and its CEO's public statement. A former Ledger employee fell for a sophisticated phishing attack, months after leaving the company. That attack handed the intruder a live NPMJS API key still tied to that former employee's account — a credential nobody had revoked, even though the employee's access to Ledger's internal systems had already been cut. With that one key, the attacker logged into npm and published three malicious versions of the package — 1.1.5, 1.1.6, and 1.1.7 — straight to the public registry.</p>
+<p>Here's what made this worse than an ordinary dependency compromise. Ledger distributed Connect Kit through a CDN that fetched and ran the latest version live, on page load, from every site that embedded it — no version pinning on the consuming side. So the moment that malicious package hit npm, it propagated instantly into dozens of decentralized finance apps — Zapper, SushiSwap, Phantom, Balancer, and Revoke.cash among the names reported — without a single one of those teams pushing any code of their own. The payload was a wallet drainer: it intercepted the transaction a user's wallet was about to sign and quietly swapped in the attacker's own destination address.</p>
+<p>The root cause, in one line: an offboarded employee's credential to a critical publishing pipeline was never revoked, and that pipeline had no extra authentication layer, no review gate, and no signing requirement standing between one person's API key and a dependency running inside millions of wallets. Worth noting — no CVE was ever assigned here, since the flaw was a stolen credential, not a vulnerability in Connect Kit's own code.</p>
+<p>What contained it was response speed, plus defense in depth living outside the compromised package entirely. Ledger says its team shipped a clean release, 1.1.8, within about forty minutes of becoming aware, and the malicious file was live across CDN edges for roughly five hours total. Ledger's hardware wallets themselves were never touched — private keys never leave the device's secure element — and Ledger's &quot;clear signing&quot; feature, showing the real transaction details on the device's own trusted screen, let any user who actually checked that screen catch the swapped address before approving anything. Tether separately froze a portion of the stolen funds, reported at around forty-four thousand dollars in USDT. Reporting disagrees sharply on the total stolen, ranging from roughly one hundred fifty thousand to over six hundred thousand dollars depending on source and timing, and Ledger has never published one reconciled number — so that range stays open here rather than guessed at.</p>
+<p>What would a senior engineer change? Treat a publishing pipeline like a production deploy key: offboarding has to kill every credential tied to a person, not just their single sign-on session, and any package downstream systems trust by default needs pinned, signed releases instead of a CDN serving whatever was published last.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before December 2023</td>
+<td>A former Ledger employee's NPMJS API key remains live after departure; internal system access had been revoked, but this registry credential was not</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>A phishing attack against the former employee gives the attacker that active npm API key</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>Attacker publishes three malicious versions of the <code>@ledgerhq/connect-kit</code> package (1.1.5, 1.1.6, 1.1.7) to npm, embedding wallet-drainer code</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>Because Connect Kit is served live from a CDN with no consumer-side version pinning, the malicious code propagates automatically into dozens of DApps, including Zapper, SushiSwap, Phantom, Balancer, and Revoke.cash</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>Ledger's security team is alerted and ships a clean release, version 1.1.8, within approximately 40 minutes of becoming aware</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>The malicious file remains live across CDN edges for roughly 5 hours total before full remediation completes</td>
+</tr>
+<tr>
+<td>December 14, 2023</td>
+<td>Tether freezes a portion of the stolen funds — reported at roughly $44,000 in USDT — tied to the attacker's wallet address</td>
+</tr>
+<tr>
+<td>Following days</td>
+<td>Ledger CEO Pascal Gauthier publicly calls the incident an &quot;unfortunate isolated incident&quot;; Ledger removes standing individual publish access from the Connect Kit npm team and commits to tying its build pipeline directly to the distribution channel</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A departing employee's npm publishing API key was not revoked during offboarding, even though internal system access was terminated</td>
+<td>AC-2 — Account Management</td>
+</tr>
+<tr>
+<td>2</td>
+<td>No additional authentication factor stood between a single phished API key and the ability to publish a package consumed by dozens of downstream applications</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Consuming DApps loaded Connect Kit live from a CDN with no version pinning or subresource integrity check, so one malicious publish propagated instantly with no review on the consumer side</td>
+<td>SI-7 — Software, Firmware, and Information Integrity</td>
+</tr>
+<tr>
+<td>4</td>
+<td>No code-signing or maintainer-review gate existed between an individual publisher's credential and a production release reaching end users' wallets</td>
+<td>CM-3 — Configuration Change Control</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Downstream applications had no supply-chain risk process requiring pinned, reviewed versions of a third-party wallet-connection dependency</td>
+<td>SR-3 — Supply Chain Controls and Processes</td>
+</tr>
+<tr>
+<td>6</td>
+<td>No automated integrity monitoring of the published package detected the unauthorized release before it reached production traffic</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Ledger's hardware wallets and the private keys they hold were never touched — key material never leaves the device's secure element, so no amount of compromise in a software library like Connect Kit could extract a seed phrase directly. Ledger's &quot;clear signing&quot; display — showing the actual recipient address and amount on a screen the malware couldn't manipulate — gave any user who checked it an independent, device-level line of defense before approving a drain transaction. Ledger's own incident response moved fast: roughly 40 minutes from awareness to a clean release, and the full window of exposure across CDN edges was measured in hours, not days. Tether's ability to freeze stablecoin balances on-chain recovered a portion of stolen funds after the fact — a centralized-issuer control that doesn't exist for most crypto assets. None of this should read as comfortable; forty minutes was still forty minutes too many. But naming these controls specifically — hardware-isolated key storage, on-device transaction verification, a freeze-capable asset issuer, and a fast internal response — is what separates a precise account of blast-radius containment from just repeating the headline.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.ledger.com/blog/a-letter-from-ledger-chairman-ceo-pascal-gauthier-regarding-ledger-connect-kit-exploit" target="_blank" rel="noopener noreferrer">Ledger — A Letter from Ledger Chairman &amp; CEO Pascal Gauthier Regarding the Ledger Connect Kit Exploit</a> (primary)</li>
+<li><a href="https://www.ledger.com/blog/security-incident-report" target="_blank" rel="noopener noreferrer">Ledger — Security Incident Report</a> (primary)</li>
+<li><a href="https://thehackernews.com/2023/12/crypto-hardware-wallet-ledgers-supply.html" target="_blank" rel="noopener noreferrer">The Hacker News — Crypto Hardware Wallet Ledger's Supply Chain Attack</a></li>
+<li><a href="https://checkmarx.com/blog/npm-account-takeover-results-in-crypto-supply-chain-attack/" target="_blank" rel="noopener noreferrer">Checkmarx — npm Account Takeover Results in Crypto Supply Chain Attack</a></li>
+<li><a href="https://www.sonatype.com/blog/decrypting-the-ledger-connect-kit-compromise-a-deep-dive-into-the-crypto-drainer-attack" target="_blank" rel="noopener noreferrer">Sonatype — Decrypting the Ledger connect-kit Compromise: A Deep Dive Into the Crypto Drainer Attack</a></li>
+<li><a href="https://www.veracode.com/blog/ledger-phishing-attack-connect-kit/" target="_blank" rel="noopener noreferrer">Veracode — Ledger npm Repo Breached in Spear Phishing Attack</a></li>
+<li><a href="https://www.theregister.com/2023/12/16/ledger_crypto_conect_kit/" target="_blank" rel="noopener noreferrer">The Register — Ledger crypto Connect Kit: Uninterruptible Power... attack chain breakdown</a></li>
+<li><a href="https://www.theblock.co/post/267691/tether-freezes-wallet-of-ledger-library-exploiter-ledger-provides-more-details" target="_blank" rel="noopener noreferrer">The Block — Tether Freezes Wallet of Ledger Library Exploiter; Ledger Provides More Details</a></li>
+<li><a href="https://securityaffairs.com/156029/hacking/ledger-supply-chain-attack.html" target="_blank" rel="noopener noreferrer">Security Affairs — A Supply Chain Attack on Crypto Hardware Wallet Ledger Led to the Theft of $600K</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — software supply chain just ran, so the next entry should favor a fresh cloud-misconfiguration/IAM incident not yet covered in this folder, such as the 2025 Oracle Cloud Classic authentication-layer breach.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Test Your Incident Response Plan With a Tabletop Exercise</h2>
+        
+            <h3>The Advice</h3>
+            <p>Run a tabletop exercise against your incident response plan at least once a year, before a real incident forces you to find out it doesn't work.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A written incident response plan that has never been exercised is a guess, not a plan. Teams discover its gaps the hard way: nobody can find the current call list, the &quot;backup&quot; communication channel is the same email system the attacker just locked them out of, legal and executives haven't agreed on who can authorize paying a ransom or taking a production system offline, and the person named as incident commander left the company eight months ago. In a real ransomware or breach event, this plays out as wasted hours while responders argue over roles and decisions that should have been settled in advance, and those hours often decide whether the incident stays contained or spreads. Multiple widely reported ransomware incidents in regulated industries trace part of their damage to responders improvising a process for the first time during the actual attack, which is exactly the failure mode a tabletop exercise is built to catch before it costs anything.</p>
+<p>A tabletop exercise is a structured, low-stakes walkthrough: the team sits down with a realistic scenario (a phished executive, a ransomware note, a cloud key leaked on GitHub) and talks through the plan step by step, out loud, with no systems actually touched. It is cheap, it takes a few hours, and it finds the plan's weak points while the stakes are zero.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li>Schedule the exercise on the calendar at least annually, and add one after any major reorg, new critical system, or prior real incident, since the plan and the people both drift.</li>
+<li>Pick a realistic, specific scenario relevant to your environment (cloud account compromise, ransomware on file servers, a third-party vendor breach) rather than a vague &quot;there was an incident.&quot;</li>
+<li>Require the actual people named in the plan to attend, in their actual roles, including legal, communications, and an executive sponsor, not just the security team.</li>
+<li>Walk the plan in real time and force concrete decisions: who declares the incident, who has authority to isolate a production system, what gets said to customers and when, and who talks to law enforcement or regulators.</li>
+<li>Verify the control is real, not theater, by producing an After-Action Report that lists specific gaps found and owners for fixing each one, then checking at the next exercise that those fixes actually landed. A tabletop that produces no corrective actions either had a perfect plan or wasn't run rigorously enough — assume the latter.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We already have a written incident response plan, isn't that enough?&quot; It isn't. A plan nobody has rehearsed is a theory about how your organization will behave under pressure, and theories fail on contact with a real incident at 2 a.m. The rebuttal a senior engineer gives: NIST's own control for incident response testing (SP 800-53's IR-3) exists specifically because having a plan and having tested that plan are treated as two separate, both-required things. The hour it costs to tabletop it is far cheaper than discovering the gap live.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.upguard.com/compliance/nist-sp-800-53/ir/ir-3" target="_blank" rel="noopener noreferrer">IR-3: Incident Response Testing — NIST SP 800-53 Rev. 5</a></li>
+<li><a href="https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-61r3.pdf" target="_blank" rel="noopener noreferrer">NIST SP 800-61r3 (Final, April 2025), Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile</a></li>
+<li><a href="https://www.cisa.gov/cisa-tabletop-exercises-packages" target="_blank" rel="noopener noreferrer">CISA Tabletop Exercise Packages (CTEP)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Push vs. Pull Config Management</h2>
+        
+            
+            <p>Quick question: when you hear &quot;configuration management,&quot; do you picture a tool pushing changes out to servers, or servers reaching out and pulling their own configuration down? If you've never thought about that distinction, you're missing one of the more senior-level calls in automation.</p>
+<p>Push-based tools, like Ansible in its default mode, work the way it sounds: a control machine connects out to a list of servers — usually over SSH — and applies whatever configuration you told it to, right now, on your schedule. Pull-based tools, like Puppet or Chef in their classic setup, flip that around: an agent sits on every server and periodically calls home to a central source of truth, asking &quot;what am I supposed to look like,&quot; and then fixes itself to match.</p>
+<p>Here's the plain-English reason this matters in production: push only touches a server when a human or a pipeline decides to run it. Pull checks in on its own, every few minutes, forever. That means if someone SSHs into a production box at two in the morning and manually tweaks a config file — which happens more than anyone likes to admit — a pull-based agent notices on its very next check-in and quietly reverts it back to what's declared in code. A push-based setup has no idea anything changed until the next time somebody remembers to run the playbook.</p>
+<p>The senior-level catch is the tradeoff nobody mentions in the tutorials: pull buys you continuous drift correction, but it means every server in your fleet is running an agent that phones home and accepts instructions — that's a listening attack surface across the whole environment. Push means nothing calls in on its own, which is more contained by default, but configuration drift can sit silently for weeks until somebody happens to run that playbook again.</p>
+<p>Think of it like hiring a house cleaner. Push is calling someone to come clean on the days you remember to call. Pull is handing them a key and having them show up on their own schedule, whether you called or not — more consistently tidy, but now there's a key floating around that you have to trust completely.</p>
+<p>So here's a line worth opening with next time someone argues for &quot;let's just use Ansible for everything&quot;: ask them how they plan to catch configuration drift between runs.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Push-based tools like Ansible apply configuration only when someone runs them; pull-based tools like Puppet or Chef run an agent that continuously checks in and self-corrects.</li>
+<li>Pull-based models catch configuration drift automatically between runs; push-based models only catch it the next time somebody happens to run the playbook.</li>
+<li>The tradeoff is architectural, not stylistic: pull means every node runs a listening agent, which widens the attack surface; push means drift can go unnoticed until the next deploy.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If pull-based tools catch drift automatically, why do so many shops still default to push-based Ansible instead?&quot;</strong></p>
+<p>My answer: because push is simpler to adopt — it needs nothing installed on the target servers, just SSH access, so teams get value on day one without standing up agents or a central server. Pull-based drift correction is genuinely more powerful, but it requires running infrastructure everywhere ahead of time, which is a bigger investment a lot of teams don't make until they've been burned by drift at least once. I'd rather pair push-based deployment with a lightweight drift-detection job than assume push alone covers configuration integrity.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Three unrelated products — an identity platform, an email security gateway, and a content management system — just landed on the same federal exploited-vulnerabilities list on the same day, and the common thread matters more than any one bug. Two stories today: that three-flaw batch, and a build-automation tool where attackers found a way to impersonate a trusted machine instead of stealing a human's password.</p>
+<p>Start with the identity platform. On December 17th, CISA — the Cybersecurity and Infrastructure Security Agency — added three flaws to its Known Exploited Vulnerabilities catalog: one in Ping Identity's PingAM, one in Barracuda's Email Security Gateway, one in Drupal, with federal agencies given until December 20th to patch. According to Security Affairs, the PingAM bug, CVE-2026-133146, scores 9.5 out of 10 and lets an unauthenticated attacker register a username matching a reserved identity to pick up elevated privileges without logging in at all. The Barracuda flaw is an OS command injection already used against a limited number of appliances to gain root, plant persistent malicious files, and delete the logs that would show it happened. The Drupal bug is a missing-authorization flaw in its JSON:API module — the system never checks whether a request should have been allowed. My read: these three share no vendor and no root cause, but they share a pattern. Identity, mail security, and a web framework are all front doors, and a front-door bug on any one hands an attacker a way in before a human notices.</p>
+<p>Next up, a build-automation story worth remembering for your next interview. JetBrains disclosed CVE-2026-136858 in TeamCity on December 3rd, a 9.1-severity authentication bypass letting an attacker impersonate a build agent — the infrastructure that runs your build jobs — just by guessing its ID, which researchers say typically starts at one. Posing as that agent means receiving jobs meant for it, exposing their credentials, or returning tampered output that runs attacker code in a later build. JetBrains first saw no active exploitation; within days, watchTowr found attackers already testing it, and CISA added the flaw to its catalog on December 10th. My take: identity in a pipeline can't just mean people. A build agent holds credentials too, and teams that got this right restrict which addresses can even reach the agent endpoint, so guessing an ID stops being enough.</p>
+<p>So here's the through-line tonight: an attacker doesn't need your password if they can convince your systems they're already someone — or something — you trust.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://securityaffairs.com/205827/hacking/u-s-cisa-adds-barracuda-drupal-and-ping-identity-pingam-flaws-to-its-known-exploited-vulnerabilit" target="_blank" rel="noopener noreferrer">Security Affairs — U.S. CISA adds Barracuda, Drupal and Ping Identity PingAM flaws to its Known Exploited Vulnerabilities catalog</a> (primary — relays CISA's own KEV catalog addition)</li>
+<li><a href="https://www.scworld.com/brief/cisa-adds-three-critical-vulnerabilities-to-its-known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">SC World — CISA adds three critical vulnerabilities to its Known Exploited Vulnerabilities catalog</a></li>
+<li><a href="https://thehackernews.com/2026/12/cisa-flags-21-flaws-under-active-attack.html" target="_blank" rel="noopener noreferrer">The Hacker News — CISA flags 21 flaws under active attack</a></li>
+<li><a href="https://helpnetsecurity.com/2026/12/03/teamcity-vulnerability-cve-2026-136858-fixed" target="_blank" rel="noopener noreferrer">Help Net Security — Critical TeamCity flaw lets unauthenticated attackers pose as build agents, grab secrets (CVE-2026-136858)</a></li>
+<li><a href="https://bleepingcomputer.com/news/security/critical-jetbrains-teamcity-flaw-exploited-to-hijack-build-agents" target="_blank" rel="noopener noreferrer">BleepingComputer — Critical JetBrains TeamCity flaw exploited to hijack build agents</a></li>
+<li><a href="https://www.csoonline.com/article/4256998/jetbrains-teamcity-flaw-exploited-in-the-wild-to-steal-dev-credentials.html" target="_blank" rel="noopener noreferrer">CSO Online — JetBrains TeamCity flaw exploited in the wild to steal dev credentials</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
