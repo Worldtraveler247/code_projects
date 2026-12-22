@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Wednesday, December 23, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 23, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Wednesday, December 23, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Mitel MiCollab Repeat Exploitation</h2>
+        
+            
+            <p>A phone and collaboration system just got hit by the same kind of flaw twice in five weeks, and the second round was worse than the first. Here's how a vendor can patch, get KEV-listed, and still end up back on that same list a month later.</p>
+<p>In mid-November, a researcher at Accenture caught an unattributed actor placing a web shell on servers running Mitel's MiCollab — the unified-communications platform a lot of mid-size and enterprise networks use for calls, chat, and video. The entry point was a set of flaws in MiCollab's Audio, Web and Video Conferencing component, the worst of them a perfect 10.0 on the severity scale. Mitel published an advisory on November 16th. CISA added all five to its Known Exploited Vulnerabilities catalog on November 25th. Normal story so far — vendor finds flaw, vendor patches, agency flags active exploitation, everyone moves on.</p>
+<p>Except it didn't end there. On December 17th, Mitel disclosed that attackers were exploiting three more flaws in MiCollab, plus a related product called MiVoice Business Solution Virtual Instance, bringing the running total to eight actively exploited bugs in the same product family inside five weeks. The worst of this second batch, scoring 9.9, is an arbitrary file upload flaw in MiCollab's Client Service component — meaning an attacker with just network access and minimal privilege could drop a file of their own choosing onto the server, then execute it. That's the whole attack chain: find the upload path, skip past file-type checks that should have been there and weren't, place a working piece of code, run it. CISA added all eight flaws, plus two unrelated ones in Acronis's backup software, to the KEV catalog on December 18th, and gave federal agencies until December 21st — not just to patch, but to actively hunt their own logs for signs the attackers had already been in.</p>
+<p>The root cause both times traces back to the same category of mistake: missing input validation on a file-upload function that had no business accepting arbitrary file types in the first place. That's not an exotic zero-day in the cryptographic sense — it's a basic check nobody enforced, twice, in two different components of the same product.</p>
+<p>What limited this from being catastrophic for every MiCollab customer at once is that exploitation required the vulnerable component to actually be reachable — an unauthenticated or lightly-authenticated request had to reach that upload endpoint from the network in the first place. Organizations that had already pulled MiCollab's web-facing services behind a boundary control, rather than exposing them directly, were not sitting in the same blast radius as everyone else, even though public reporting doesn't name specific organizations that avoided compromise.</p>
+<p>So here's what a senior engineer takes from a vendor getting KEV-listed twice for the same product in five weeks: the second listing is a signal about the product's ongoing risk, not just the current CVE. The move isn't just patching the eight flaws — it's reassessing whether that service needed to be internet-reachable at all, and tightening the boundary around it regardless of which specific bug gets fixed next. On a RHEL or container lab, that translates directly into treating any exposed upload or file-handling endpoint as something to test with a disallowed file type before trusting it's validating anything.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>November 15, 2026</td>
+<td>Accenture reports an unattributed actor exploiting MiCollab Audio, Web and Video Conferencing (AWV) flaws as zero-days, placing a web shell (SecurityWeek describes this as a suspected AI-assisted campaign; some outlets cite a November 19 disclosure date rather than the 16th)</td>
+</tr>
+<tr>
+<td>November 16, 2026</td>
+<td>Mitel publishes advisory MISA-2026-0012, detailing 5 AWV flaws; the most severe, CVE-2026-133323, scores a perfect 10.0 and is unauthenticated</td>
+</tr>
+<tr>
+<td>November 25, 2026</td>
+<td>CISA adds the 5 MiCollab AWV flaws to its Known Exploited Vulnerabilities (KEV) catalog</td>
+</tr>
+<tr>
+<td>December 17, 2026</td>
+<td>Mitel publishes advisory MISA-2026-0015, confirming active exploitation of 8 flaws total across MiCollab and the related MiVoice Business Solution Virtual Instance (MiVB SVI) — 3 new flaws beyond the November 5</td>
+</tr>
+<tr>
+<td>December 18, 2026</td>
+<td>CISA adds all 8 Mitel flaws (plus 2 unrelated Acronis flaws) to the KEV catalog; the worst of the new batch, CVE-2026-146868, scores 9.9 for an arbitrary file upload in MiCollab's Client Service component</td>
+</tr>
+<tr>
+<td>December 21, 2026</td>
+<td>Federal civilian agency patch deadline under CISA's binding directive; agencies also instructed to hunt for evidence of prior compromise, not just apply the patch</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>File-upload functionality in two separate MiCollab components accepted arbitrary file types/content with no apparent validation</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The vulnerable conferencing and client-service components were reachable by unauthenticated or low-privilege network requests</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Upload functionality that didn't need to be internet-facing was left enabled and exposed in that configuration</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Vulnerable versions (MiCollab 10.3.0.18 and earlier) remained in production use after fixes were available, and the same product line was exploited again within five weeks</td>
+<td>SI-2 — Flaw Remediation</td>
+</tr>
+<tr>
+<td>5</td>
+<td>No internally-detected alert is described in public reporting for either wave; both surfaced via external researcher/vendor disclosure rather than the affected organizations' own monitoring</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+<tr>
+<td>6</td>
+<td>No evidence of a documented reassessment of this product's exposure after the first KEV listing, before the second set of flaws was exploited</td>
+<td>CA-7 — Continuous Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Two things are worth naming honestly. First, CISA's own response treated patching as necessary but not sufficient — it explicitly directed agencies to hunt for signs of prior compromise, which is an admission that a patch alone doesn't tell you whether you were already hit, and it's the right instinct regardless of vendor. Second, by the nature of the vulnerability, only MiCollab/MiVB SVI deployments that exposed the vulnerable upload endpoints to reachable, unauthenticated or lightly-authenticated requests were in the exploitation path — a deployment that had already placed those services behind a boundary control rather than exposing them directly was not in the same blast radius. Public reporting does not identify which specific organizations avoided compromise this way, so that second point is drawn from the mechanics of the vulnerability rather than a confirmed case study — worth saying plainly rather than implying a defense that reporting doesn't actually document.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/news-events/alerts/2026/12/18/cisa-adds-10-known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — CISA Adds 10 Known Exploited Vulnerabilities to Catalog (December 18, 2026)</a> (primary)</li>
+<li><a href="https://www.mitel.com/support/security-advisories/mitel-product-security-advisory-misa-2026-0012" target="_blank" rel="noopener noreferrer">Mitel — Product Security Advisory MISA-2026-0012</a> (primary)</li>
+<li><a href="https://www.securityweek.com/mitel-details-eight-exploited-micollab-flaws-as-cisa-sounds-alarm/" target="_blank" rel="noopener noreferrer">SecurityWeek — Mitel Details Eight Exploited MiCollab Flaws as CISA Sounds Alarm</a></li>
+<li><a href="https://securityaffairs.com/205952/security/u-s-cisa-adds-acronis-and-mitel-flaws-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">Security Affairs — U.S. CISA adds Acronis and Mitel flaws to its Known Exploited Vulnerabilities catalog</a></li>
+<li><a href="https://www.esecurityplanet.com/vulnerabilities/news-cisa-mitel-micollab-vulnerabilities/" target="_blank" rel="noopener noreferrer">eSecurity Planet — CISA Warns of 5 Exploited Mitel MiCollab Flaws, Including 10.0 Bug</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — this was internet-facing edge exploitation, so the next entry should favor an operational/change-management failure not yet covered in this folder, such as a major cloud-provider region outage or CDN-level failure.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Deploy Application Allowlisting on Every Managed Endpoint</h2>
+        
+            <h3>The Advice</h3>
+            <p>Configure every managed endpoint to run only software your organization has explicitly approved, and block everything else by default.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Antivirus and most endpoint detection tools work from a blocklist: they stop known-bad files and behaviors, which means anything new, custom, or slightly modified can slip through until a signature or detection rule catches up. Application allowlisting flips that logic. Instead of asking &quot;is this bad?&quot; it asks &quot;is this on the approved list?&quot; and refuses to run anything that isn't, including a brand-new piece of malware nobody has ever seen before.</p>
+<p>Without it, the most common way attackers get a foothold keeps working: a user opens a malicious attachment or downloads a trojanized tool, an unsigned executable or a &quot;living off the land&quot; binary runs, and it's off to the races before any signature-based tool even has a chance to react. This is exactly the gap that ransomware operators and commodity malware rely on — getting an unapproved binary to execute on a workstation or server is usually step one of the intrusion, and a well-configured allowlist stops that step cold, before it ever reaches the point where EDR has to detect and respond to something already running.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li>Build the software inventory first. You can't allowlist what you haven't catalogued — tie this to your asset and software inventory process so new approved tools get added deliberately, not by accident.</li>
+<li>Pick a platform-native or commercial allowlisting tool — Windows Defender Application Control (WDAC) or AppLocker on Windows, a Linux equivalent like fapolicyd, or a commercial EDR's application control module — and base rules on two or more attributes together (publisher/digital signature plus cryptographic hash), never on file path alone, since a path-only rule is trivial to defeat by dropping a malicious file into a trusted folder.</li>
+<li>Roll out in audit/log-only mode first on a pilot group, review what would have been blocked, add legitimate business tools to the policy, and only then flip to enforcement — a senior engineer never goes straight to blocking in production.</li>
+<li>Scope rollout by risk: start with servers and high-value admin workstations, then expand to general endpoints, since a broken policy on a domain controller is a worse outage than one on a single laptop.</li>
+<li>Verify the control is actually working, not just configured, by trying to run an unapproved test binary on a sample of enforced machines and confirming it's blocked and logged, and by pulling allowlisting coverage reports regularly to confirm the percentage of in-scope assets actually has the policy applied and enforced, not just installed.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We already have EDR and antivirus, isn't that redundant?&quot; It's complementary, not redundant. EDR and antivirus are built to catch and respond to bad behavior once something is already running or has already executed; allowlisting prevents unapproved code from executing in the first place, including brand-new malware with no signature yet. The rebuttal a senior engineer gives: CIS Controls v8.1 lists allowlisting as its own safeguard under Control 2, separate from the safeguards for antivirus and endpoint detection, precisely because they cover different failure modes and neither replaces the other.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-167.pdf" target="_blank" rel="noopener noreferrer">NIST SP 800-167, Guide to Application Whitelisting</a></li>
+<li><a href="https://www.cisecurity.org/understanding-cis-control-2/" target="_blank" rel="noopener noreferrer">CIS Critical Security Control 2: Inventory and Control of Software Assets</a></li>
+<li><a href="https://docs.microsoft.com/en-us/windows/security/threat-protection/windows-defender-application-control/windows-defender-application-control-operational-guide" target="_blank" rel="noopener noreferrer">Windows Defender Application Control operational guide — Microsoft Learn</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Liveness vs. Readiness Probes</h2>
+        
+            
+            <p>Here's a question that trips up a lot of people moving into Kubernetes: if a pod has a liveness probe and a readiness probe, and both are just periodic health checks, why do you need two? Because they trigger two completely different actions, and mixing them up is one of the most common ways a junior engineer accidentally takes down a healthy service.</p>
+<p>A readiness probe answers one question: is this pod ready to receive traffic right now? If it fails, Kubernetes doesn't touch the pod at all — it just pulls it out of the load-balancing rotation, called a Service, so no new requests get sent to it. The pod keeps running untouched. A liveness probe answers a different question: is this pod's process stuck or dead? If that one fails, Kubernetes kills the container and restarts it.</p>
+<p>So why does that distinction matter in production? Picture a pod that's temporarily overloaded — maybe it's doing a slow database query and can't respond fast enough. If that's wired to the liveness probe, Kubernetes sees the slow response as &quot;dead&quot; and restarts the container, which does nothing to fix a slow database and can actually make things worse by adding restart churn on top of the original slowness. If it's wired to the readiness probe instead, Kubernetes just quietly stops sending it new traffic until it catches up, then adds it back. No restart, no churn, problem self-heals.</p>
+<p>The senior-level failure mode here is restart-looping a perfectly healthy application because someone pointed the liveness check at something that depends on another service — like a downstream database or an external API. The moment that dependency has a bad five minutes, Kubernetes starts killing and restarting every pod that talks to it, which turns one slow dependency into a fleet-wide outage.</p>
+<p>Think of it like a restaurant host and a chef. The readiness check is the host deciding whether to seat new customers — if the kitchen's backed up, stop seating, but nobody in the kitchen gets fired. The liveness check is deciding whether to fire the chef and hire a new one — you only do that if the chef has actually collapsed, not just because the kitchen's busy.</p>
+<p>So next time someone shows you a liveness probe, the first thing worth asking is: does this check anything outside the container itself? If the answer's yes, that's usually a readiness probe wearing the wrong label.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>A readiness probe failure removes a pod from traffic without restarting it; a liveness probe failure kills and restarts the container.</li>
+<li>Wiring a liveness probe to an external dependency is a common way to turn one slow downstream service into a fleet-wide restart storm.</li>
+<li>The senior move is asking whether a given probe checks something internal to the container (liveness-appropriate) or something external (readiness-appropriate).</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If liveness probes can cause restart storms, why do teams still wire them to check downstream dependencies?&quot;</strong></p>
+<p>My answer: usually because the probe was copy-pasted from the readiness check without anyone asking what each one should actually be testing — it looks like a reasonable health check in isolation, and it works fine until that dependency has a bad day. The fix isn't to remove the dependency check; it's to move it to the readiness probe, where a failure just pauses traffic, and keep the liveness probe narrow — checking only things like &quot;is the process accepting connections at all&quot; — so a slow dependency can never trigger a restart on its own.</p>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
