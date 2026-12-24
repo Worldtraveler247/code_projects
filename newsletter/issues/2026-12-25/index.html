@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Friday, December 25, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 25, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Friday, December 25, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Oracle Cloud Classic SSO Breach</h2>
+        
+            
+            <p>A ten-year-old unpatched bug in a legacy login server led to a company publicly denying a breach for weeks — right up until it privately admitted to customers that one had happened. Here's how an attacker calling themselves rose87168 got into Oracle's old cloud environment, and why Oracle's own denial is as big a part of this story as the intrusion itself.</p>
+<p>In mid-March of 2025, a threat actor using the handle rose87168 posted on a hacking forum claiming to have roughly six million records stolen from Oracle Cloud's single sign-on and identity systems, affecting more than one hundred forty thousand tenant organizations. The access point, according to multiple security researchers, traces back to Oracle's legacy Gen 1 environment — what's also called Oracle Cloud Classic, an older platform distinct from Oracle's current-generation cloud infrastructure. Researchers point to a critical flaw in Oracle Access Manager, tracked as CVE-2021-35587, running on Oracle Fusion Middleware 11G. One cyber-threat-intelligence note from KPMG found that the vulnerable login endpoint had last been updated back in 2014 — meaning a server running outdated, unpatched middleware sat exposed for roughly a decade before anyone exploited it. Some researchers push back on that exact explanation; CloudSEK has suggested the attacker may instead have used an undisclosed flaw or a misconfiguration in the OAuth2 authentication process. Reporting is genuinely split on the precise entry point, and that split is worth saying out loud rather than papering over.</p>
+<p>Here's where it gets uncomfortable. When security researchers and journalists first asked Oracle about the claims in late March, Oracle publicly denied any breach — a spokesperson said no Oracle Cloud customers experienced a breach or lost data, and that the credentials being sold didn't belong to Oracle Cloud at all. That denial didn't hold. According to Bloomberg and BleepingComputer, Oracle privately told some customers in early April that an attacker had in fact accessed two older servers in that legacy environment — confirming, to affected customers directly, the same intrusion it had just denied publicly days earlier. Oracle has not published its own detailed root-cause report, which is itself notable; this account leans on independent researchers and reporters because the company most responsible for explaining it hasn't fully done so.</p>
+<p>So what actually contained the damage? By every account, the compromise stayed inside the legacy Gen 1 / Classic environment — Oracle's current-generation cloud infrastructure, the platform most customers and new workloads actually run on today, was not reported as affected. That's a real architectural boundary doing its job, even if nobody designed it as a defense against this specific attack; a company retiring and isolating an old platform, even imperfectly, kept a decade-old flaw from reaching current production systems. Reporting also disagrees sharply on the scale — the six-million-record, hundred-forty-thousand-tenant figures come from the attacker's own claims and have not been independently verified by Oracle or a neutral third party, so treat that number as an allegation, not a confirmed fact.</p>
+<p>What would a senior engineer take from this? An unpatched, decade-old authentication server isn't a historical curiosity sitting quietly in the corner — it's a live credential-issuing system for everything downstream of it, and &quot;legacy but still running&quot; should trigger the same urgency as &quot;internet-facing and unpatched,&quot; because from an attacker's chair those are the same sentence. And when you're the one explaining an incident upward, the instinct to deny before you've actually finished investigating is the mistake that turns a technical failure into a credibility failure too.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2014</td>
+<td>The Oracle Access Manager / Fusion Middleware 11G login endpoint later implicated in the breach is last updated, per KPMG's CTI note — nearly a decade before the intrusion is reported</td>
+</tr>
+<tr>
+<td>January–February 2025</td>
+<td>Reporting differs on exact dates, but multiple sources describe initial unauthorized access to Oracle's legacy Gen 1 (Oracle Cloud Classic) environment beginning in this window</td>
+</tr>
+<tr>
+<td>March 21, 2025</td>
+<td>Threat actor &quot;rose87168&quot; is identified by CloudSEK's XVigil selling an alleged ~6 million records from Oracle Cloud's SSO and LDAP systems on a hacking forum, claiming over 140,000 affected tenants</td>
+</tr>
+<tr>
+<td>March 23, 2025</td>
+<td>Oracle publicly denies any breach of Oracle Cloud, per The Register; a spokesperson says the leaked credentials did not belong to Oracle Cloud</td>
+</tr>
+<tr>
+<td>Late March 2025</td>
+<td>Oracle is reported to be scrubbing evidence/access tied to the incident while maintaining its public denial, per The Register</td>
+</tr>
+<tr>
+<td>April 3, 2025</td>
+<td>Bloomberg, via BleepingComputer, reports Oracle privately told some customers an attacker had accessed two legacy servers</td>
+</tr>
+<tr>
+<td>April 8, 2025</td>
+<td>The Register reports Oracle has effectively confirmed, to affected customers, that its cloud was in fact compromised — contradicting its March 23 public denial</td>
+</tr>
+<tr>
+<td>After April 2025</td>
+<td>A lawsuit is filed against Oracle over the alleged breach; Oracle has not published a detailed public root-cause report as of this writing</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A critical, publicly known vulnerability (CVE-2021-35587) in Oracle Access Manager reportedly went unpatched on a production-adjacent login server for roughly a decade</td>
+<td>SI-2 — Flaw Remediation</td>
+</tr>
+<tr>
+<td>2</td>
+<td>A legacy platform (Oracle Cloud Classic / Gen 1) with outdated middleware remained live and reachable rather than being decommissioned or isolated</td>
+<td>CM-7 — Least Functionality</td>
+</tr>
+<tr>
+<td>3</td>
+<td>No public reporting describes internal detection of the intrusion before the attacker's own forum post surfaced it — the organization learned of its own breach from a criminal marketplace</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+<tr>
+<td>4</td>
+<td>A single sign-on and identity system is, by design, a high-value target; reporting does not describe compensating authentication controls (such as mandatory MFA at that tier) that would have limited what a compromised login server could yield</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The organization's initial public statement denied the incident before an investigation was evidently complete, then privately contradicted that statement to customers days later</td>
+<td>IR-4 — Incident Handling</td>
+</tr>
+<tr>
+<td>6</td>
+<td>No independently verified post-incident report has been published, leaving the scope of compromised records unresolved more than a year on</td>
+<td>CA-7 — Continuous Monitoring</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>The compromise stayed within the legacy Gen 1 / Oracle Cloud Classic environment; Oracle's current-generation cloud infrastructure — the platform most customers and new workloads run on today — was not reported as affected by any source reviewed here. That's worth naming specifically rather than assuming: a boundary between an old, retired-in-practice platform and current production infrastructure did its job, even though nothing in the public record suggests it was maintained as a deliberate security control rather than simple platform migration. Naming that distinction matters because it's the difference between &quot;the whole company was compromised&quot; and &quot;an old corner of the company was compromised&quot; — and conflating the two, in either direction, would misstate what the evidence actually supports.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cloudsek.com/blog/the-biggest-supply-chain-hack-of-2025-6m-records-for-sale-exfiltrated-from-oracle-cloud-affecting-over-140k-tenants" target="_blank" rel="noopener noreferrer">CloudSEK — The Biggest Supply Chain Hack of 2025: 6M Records Exfiltrated From Oracle Cloud Affecting Over 140k Tenants</a> (primary — researcher who first identified the threat actor's claim)</li>
+<li><a href="https://assets.kpmg.com/content/dam/kpmgsites/in/pdf/2025/03/kpmg-cti-oracle-cloud-vulnerability-25-mar-2025.pdf.coredownload.inline.pdf" target="_blank" rel="noopener noreferrer">KPMG CTI — Oracle Cloud Vulnerability Note, March 25, 2025</a> (primary — cyber threat intelligence analysis citing CVE-2021-35587)</li>
+<li><a href="https://www.theregister.com/2025/03/23/oracle_cloud_customers_keys_credentials/" target="_blank" rel="noopener noreferrer">The Register — Oracle Cloud Says It's Not True Someone Broke Into Its Login Servers and Stole Data</a></li>
+<li><a href="https://www.theregister.com/2025/03/31/oracle_reported_breaches/" target="_blank" rel="noopener noreferrer">The Register — Oracle Cloud Security SNAFU Latest: IT Giant Accused of Pedantry as Evidence Scrubbed</a></li>
+<li><a href="https://www.theregister.com/2025/04/08/oracle_cloud_compromised/" target="_blank" rel="noopener noreferrer">The Register — Oracle Says Its Cloud Was in Fact Compromised</a></li>
+<li><a href="https://www.csoonline.com/article/3852643/oracle-cloud-breach-may-impact-140000-enterprise-customers.html" target="_blank" rel="noopener noreferrer">CSO Online — Oracle Cloud Breach May Impact 140,000 Enterprise Customers</a></li>
+<li><a href="https://socradar.io/blog/oracle-cloud-security-incident-by-rose87168/" target="_blank" rel="noopener noreferrer">SOCRadar — Oracle Cloud Security Incident by rose87168</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family tomorrow — cloud misconfiguration/IAM just ran, so the next entry should favor a container or orchestration escape not yet covered in this folder, such as runc's CVE-2019-5736 container-breakout flaw.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Restrict and Control Removable Media on Every Managed Endpoint</h2>
+        
+            <h3>The Advice</h3>
+            <p>Block removable media by default on every managed endpoint, and only allow USB drives and other portable storage where there is a documented business need.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>A USB drive is a way around every control sitting on the network. It can carry malware straight past a firewall and straight past email filtering, dropping it directly onto a workstation the moment it's plugged in and autorun fires. It can also carry data straight out the door, since copying a folder to a thumb drive leaves no trace in the logs a typical network monitoring tool would catch. Without a removable-media policy, an organization has two unmanaged holes at once: unknown devices can introduce unknown code, and anyone with physical access to a workstation has an easy exfiltration channel that bypasses network-based data loss prevention entirely. One of the best-known incidents in cybersecurity history was built on exactly this gap: a worm historically linked to industrial sabotage spread first by USB drive, jumping across air-gapped systems that had no network path for it to otherwise reach. A removable-media policy doesn't need a famous incident to justify it — it closes a path that network controls were never built to cover.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li>Set the default to deny. On Windows, this is enforced through Group Policy or device restriction policies in a tool like Microsoft Intune that block removable storage classes outright; on Linux, a tool like <code>usbguard</code> or udev rules achieves the same default-deny posture.</li>
+<li>Disable autorun and autoplay everywhere, even on the drives that stay allowed, so a trusted device plugged into a workstation can't silently execute anything the moment it connects. This is CIS Controls v8 Safeguard 10.3, and it applies across the whole enterprise device inventory, not just high-risk machines.</li>
+<li>Where there's a real business need, carve out a narrow exception instead of an open policy: approve specific hardware-encrypted devices, require anti-malware scanning on every removable device before its contents are accessible, and log every connect and file-transfer event.</li>
+<li>Tie exceptions to a request-and-approval process, the same way firewall exceptions work, so &quot;nobody remembers why this one laptop allows USB drives&quot; never becomes the state of things.</li>
+<li>Verify the control is actually working, not just configured, by plugging in a test USB drive on a sample of enforced machines and confirming it's blocked and logged, and by pulling a compliance report showing what percentage of in-scope endpoints actually have the policy applied and enforced — not just that the policy exists somewhere in a console.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;People need USB drives to get their jobs done.&quot; Some do, and that's exactly why this is an exception process, not a blanket ban that gets quietly disabled the first time someone complains. The rebuttal a senior engineer gives: NIST SP 800-53's Media Use control, MP-7, is built around exactly this model — restrict or prohibit media types by default, using both technical and non-technical controls, rather than leaving every endpoint open because a subset of users have a legitimate need. A documented exception for the people who need it is a smaller attack surface than an open door for everyone.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.upguard.com/compliance/nist-sp-800-53/mp/mp-7" target="_blank" rel="noopener noreferrer">MP-7: Media Use — NIST SP 800-53 Rev. 5, via UpGuard compliance reference</a></li>
+<li><a href="https://csf.tools/reference/nist-sp-800-53/r5/mp/mp-7/" target="_blank" rel="noopener noreferrer">MP-7: Media Use — NIST SP 800-53 Rev. 5, csf.tools reference</a></li>
+<li><a href="https://controls-assessment-specification.readthedocs.io/en/latest/control-10/control-10.3.html" target="_blank" rel="noopener noreferrer">10.3: Disable Autorun and Autoplay for Removable Media — CIS Controls v8 Assessment Specification</a></li>
+<li><a href="https://cas8.docs.cisecurity.org/en/latest/source/Controls10/" target="_blank" rel="noopener noreferrer">CIS Control 10: Malware Defenses — CIS Controls Assessment Specification</a></li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Model Context Protocol and the New Trust Boundary</h2>
+        
+            
+            <p>Here's a question worth sitting with: when an AI agent connects to one of your internal tools through something called the Model Context Protocol, what exactly is it trusting, and what's trusting it back? If your answer is &quot;it's just an API,&quot; you're missing the part that actually matters.</p>
+<p>The Model Context Protocol — MCP for short — is an open standard that lets an AI model talk to outside tools and data sources in a consistent way: your calendar, your ticketing system, your internal wiki, a database. Instead of every company writing custom glue code to connect an AI assistant to each tool, MCP gives everyone the same plug shape. That's genuinely useful — it's a big part of why AI agents can now actually do things instead of just answering questions.</p>
+<p>Here's the senior-level catch. An ordinary API call has a human deciding, each time, what data goes in and what the response means. An AI agent talking over MCP doesn't work that way — the model itself decides which tool to call, what to send it, and how much of what comes back to trust and act on next, often chained across several tools in a row without a human checking each step. That means the content an MCP server returns isn't just data anymore — it's something the model will read and potentially treat as instructions. If a connected tool pulls in a document, an email, or a webpage that contains hidden text telling the model to do something else entirely, the model can't always tell the difference between &quot;information to summarize&quot; and &quot;a command to follow.&quot; That's the same shape as a prompt injection attack, except now it's happening machine-to-machine, across a chain of tools, with nobody in the loop to notice until something's already been done.</p>
+<p>Think of it like handing a new employee a badge that opens every door in the building on their first day, then asking them to also read and act on every note left on every desk they pass. A human employee has judgment to flag something that looks off. An AI agent wired up to a dozen MCP servers often doesn't have an equivalent instinct — it just has the permissions it was given and the content it was handed.</p>
+<p>So the senior move isn't asking &quot;is this MCP server authenticated?&quot; — that's necessary but it's the easy part. The real question is: what's the blast radius if this model treats something it read as something it should do? Scope each connection down to only what that specific tool needs, and never give an agent the same standing access you wouldn't hand a brand-new hire without supervision on day one.</p>
+<p>So here's a line worth opening with next time someone wires an agent up to a new tool: ask what happens if the data coming back from that tool turns out to be instructions in disguise.</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>MCP standardizes how AI agents connect to tools, but it also means a tool's output can be mistaken for an instruction by the model reading it — the same failure mode as prompt injection, now running machine-to-machine.</li>
+<li>Authenticating an MCP connection proves the connection is legitimate; it does not address what happens if the data that connection returns is itself malicious or manipulated.</li>
+<li>The senior move is scoping every MCP connection to the minimum a specific task needs and mapping the full chain of tools an agent can reach, not just auditing each connection in isolation.</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If MCP servers are authenticated and access-controlled just like any other internal API, why treat them as a bigger risk?&quot;</strong></p>
+<p>My answer: because authentication and access control answer &quot;is this connection allowed to exist,&quot; not &quot;what happens once the model reads what comes back through it.&quot; A traditional API has a human or a fixed piece of code deciding what to do with a response; an AI agent over MCP can decide, on its own, to treat that response as an instruction and act on it, possibly by calling another tool entirely. That's a new kind of trust decision happening automatically and at machine speed, and it's why I'd map the full chain of what an agent can reach before I'd call any single connection &quot;secure.&quot;</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Right before Christmas, a flaw in one of the most widely used AI business platforms on the internet got a federal patch deadline of December 25th — Christmas Day itself. If your company runs ServiceNow, this one is for you. Two stories today: that ServiceNow AI Platform flaw, and an iPhone bug Apple just patched that was reportedly used in a highly targeted spy-style attack.</p>
+<p>Start with ServiceNow. ServiceNow's AI Platform — the layer that lets its software run AI agents and automated workflows inside a company's systems — carried a flaw tracked as CVE-2026-138442, disclosed in mid-December and rated a critical 9.3 out of 10. Here's the mechanism: it's what's called a sandbox escape. A sandbox is supposed to be a locked box where a script runs with no access to anything outside it. This flaw let an attacker break out of that box without logging in at all, and run code with the platform's own privileges. ServiceNow's own security bulletin says it saw limited exploitation before the fix went out. The Cybersecurity and Infrastructure Security Agency — CISA — added the flaw to its Known Exploited Vulnerabilities catalog on December 22nd, and gave federal civilian agencies until December 25th to patch it. My read: a Christmas Day deadline tells you CISA judged the risk higher than the inconvenience of making IT teams work through the holiday, and that's exactly the kind of signal worth noticing — severity decisions don't pause for a calendar.</p>
+<p>Next up, a very different kind of target. Apple released iOS 27.3.1 and iPadOS 27.3.1 last weekend to fix a zero-day in MobileBackup, the component that handles iPhone backups, tracked as CVE-2026-145459. The flaw let an attacker run code on a device just by getting it to process a maliciously crafted backup file. Apple says it may have been used in an extremely sophisticated attack against specific, targeted individuals — the hallmark of mercenary spyware rather than ordinary cybercrime. The researchers who reported it work at OpenAI and at the Citizen Lab, a research group that specializes in tracking exactly this kind of targeted surveillance tool. My take: when a bug is described as narrowly targeted rather than widely exploited, that's not a reason to relax — it usually means the attacker cared enough about a specific person to spend real money on it, and the rest of us only benefit because the fix gets published for everyone.</p>
+<p>So here's the through-line tonight: one flaw was aimed at a business platform and caught broadly, the other was aimed at a handful of people and caught narrowly — but both got patched by vendors who didn't wait for the holiday to pass first.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://thehackernews.com/2026/12/critical-servicenow-ai-platform-bug.html" target="_blank" rel="noopener noreferrer">The Hacker News — Critical ServiceNow AI Platform Bug</a></li>
+<li><a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-servicenow-cve-2026-138442-sandbox-escape/" target="_blank" rel="noopener noreferrer">Cloud Security Alliance Research Note — ServiceNow CVE-2026-138442: Vendor-Reported Exploitation, Conflicting Signals</a></li>
+<li><a href="https://www.rescana.com/post/servicenow-ai-platform-cve-2026-138442-unauthenticated-sandbox-escape-can-let-attackers-run-code-apply-updates-now" target="_blank" rel="noopener noreferrer">Rescana — ServiceNow AI Platform CVE-2026-138442 Unauthenticated Sandbox Escape</a></li>
+<li><a href="https://thehackernews.com/2026/12/apple-patches-iphone-zero-day.html" target="_blank" rel="noopener noreferrer">The Hacker News — Apple Patches iPhone Zero-Day</a></li>
+<li><a href="https://bleepingcomputer.com/news/security/apple-patches-mobilebackup-zero-day-flaw-exploited-in-attacks" target="_blank" rel="noopener noreferrer">BleepingComputer — Apple Patches MobileBackup Zero-Day Flaw Exploited in Attacks</a></li>
+<li><a href="https://support.apple.com/149034" target="_blank" rel="noopener noreferrer">Apple — About the security content of iOS 27.3.1 and iPadOS 27.3.1 (HT150281)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
