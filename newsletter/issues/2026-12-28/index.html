@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Monday, December 28, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 28, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Monday, December 28, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Kinsing Malware and the Exposed Docker Daemon API</h2>
+        
+            
+            <p>One open port with no password on it turned thousands of container hosts into a cryptomining botnet, and the attacker didn't need a single exploit to get in. Here's how the Kinsing malware campaign walked straight through an unauthenticated Docker management port, and why the fix for it has nothing to do with patching.</p>
+<p>Docker's daemon — the background process that actually creates and runs containers — exposes a management API so tools and operators can tell it what to do: start this container, pull that image, stop this one. That API is meant to stay local or behind authentication. In early 2020, security firm Aqua Security found attackers scanning the open internet for Docker hosts where that API had been left exposed on its default port with no authentication at all — not a bug, a misconfiguration, the kind that happens when someone stands up a container host quickly and never locks down the management port behind it.</p>
+<p>Here's the chain, step by step. Once an attacker found an exposed daemon, they used that same legitimate API to do exactly what it's designed to do: launch a new container. They chose a plain Ubuntu base image specifically because Ubuntu is common enough that it sails past security tooling tuned to flag unusual or minimal images. Inside that container, they ran a shell script — more than six hundred lines long — that disabled competing security tools, searched for and killed any cryptominers already running from a rival gang, and then downloaded the real payload: Kinsing, a Golang-based Linux agent whose whole job is managing a cryptominer called kdevtmpfsi. For persistence, the script re-fetched and re-ran itself every single minute through a cron job, so even killing the running process didn't remove it — it just came back sixty seconds later. And for lateral movement, a second script scraped SSH configuration files, bash history, and known-hosts files sitting on the compromised container for credentials, then tried those same credentials against every other host it could find, hopping from one exposed or weakly-secured machine to the next.</p>
+<p>The root cause here isn't a software flaw at all — it's an authorization gap. The Docker API worked exactly as designed. Nobody put a lock on the door.</p>
+<p>What actually limited this from being worse: the attack needed the daemon API exposed and unauthenticated in the first place, so any host that kept that port closed to the internet, or put authentication in front of it, was never reachable by this technique at all — a plain network-boundary control, not a security product, is what stopped it cold on every properly configured host. Aqua Security's own research, published the same week it found the campaign, gave defenders a documented, repeatable way to recognize the exact behavior — the Ubuntu container, the cron persistence, the SSH-credential scraping — rather than everyone discovering it independently after the fact.</p>
+<p>So what would a senior engineer take from this. The fix here was never a patch — the Docker API behaved exactly as designed, and the mistake was in what was reachable from the internet in the first place. On a Podman or RHEL container host, that means treating the container runtime's management socket the same way you'd treat a database admin port: bound to localhost or a private network by default, authenticated if it has to be remote, and never assumed safe just because &quot;nobody would think to scan for it.&quot;</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prior to April 2020</td>
+<td>Attackers begin scanning the public internet for Docker hosts with the Docker Daemon API exposed on its default port with no authentication configured</td>
+</tr>
+<tr>
+<td>April 3, 2020</td>
+<td>Aqua Security publishes its original &quot;Threat Alert: Kinsing Malware Container Vulnerability,&quot; documenting the campaign, the Ubuntu-container entry technique, and the Kinsing/kdevtmpfsi payload</td>
+</tr>
+<tr>
+<td>April 3, 2020</td>
+<td>A Shodan scan cited in Aqua's research identifies roughly 6,000 internet-facing hosts with a Docker API port potentially exposed in the same way</td>
+</tr>
+<tr>
+<td>April 6–7, 2020</td>
+<td>Security Affairs and Trend Micro publish independent corroborating coverage, confirming the attack chain and adding detail on the <code>d.sh</code> and <code>spre.sh</code> scripts</td>
+</tr>
+<tr>
+<td>2020–present</td>
+<td>Kinsing remains an actively tracked, ongoing malware family; later research documents the same operators pivoting to exploit other unauthenticated or vulnerable services (for example, Apache ActiveMQ and Openfire flaws) to deploy the same cryptominer</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The Docker daemon's management API was exposed to the internet with no authentication required to issue commands</td>
+<td>IA-2 — Identification and Authentication</td>
+</tr>
+<tr>
+<td>2</td>
+<td>No network boundary control restricted access to the daemon API to trusted hosts or a private network</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The host was configured to run a container management service in a state beyond its intended, locked-down default</td>
+<td>CM-6 — Configuration Settings</td>
+</tr>
+<tr>
+<td>4</td>
+<td>No monitoring flagged an unexpected new container being launched from an unfamiliar source on the host</td>
+<td>SI-4 — System Monitoring</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Reused or weak SSH credentials on the compromised host enabled the malware's lateral-movement script to reach additional machines</td>
+<td>IA-5 — Authenticator Management</td>
+</tr>
+<tr>
+<td>6</td>
+<td>No file-integrity or behavioral control detected a cron job re-installing malicious code every sixty seconds</td>
+<td>SI-7 — Software, Firmware, and Information Integrity</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Every host that kept the Docker daemon API bound to localhost, placed it behind a private network, or required authentication to reach it was never exploitable by this technique in the first place — the attack had no path in without that one exposed, unauthenticated door. That's a boundary-protection control doing its job silently; it never generated an alert because there was never an attack to alert on. Naming that distinction out loud — &quot;this campaign only works against a specific misconfiguration, and hosts without that misconfiguration were never at risk from it&quot; — is the senior-level detail, because it shows the difference between a control that actively detected an attack and a control that made the attack impossible to attempt, which is the stronger of the two outcomes.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://blog.aquasec.com/threat-alert-kinsing-malware-container-vulnerability" target="_blank" rel="noopener noreferrer">Aqua Security — Threat Alert: Kinsing Malware Container Vulnerability</a> (primary)</li>
+<li><a href="https://www.cert.europa.eu/publications/threat-intelligence/threat-memo-cryptominers-on-docker/pdf" target="_blank" rel="noopener noreferrer">CERT-EU — Threat Memo: Cryptominers on Docker</a></li>
+<li><a href="https://securityaffairs.com/101122/malware/docker-kinsing-cryptocurrency-miner.html" target="_blank" rel="noopener noreferrer">Security Affairs — Hackers Target Docker Servers to Deploy the New Kinsing Cryptocurrency Miner</a></li>
+<li><a href="https://www.trendmicro.com/vinfo/us/security/news/virtualization-and-cloud/misconfigured-docker-daemon-api-ports-attacked-for-kinsing-malware-campaign" target="_blank" rel="noopener noreferrer">Trend Micro — Misconfigured Docker Daemon API Ports Attacked for Kinsing Malware Campaign</a></li>
+<li><a href="https://www.tripwire.com/state-of-security/misconfigured-docker-api-ports-targeted-by-kinsing-malware" target="_blank" rel="noopener noreferrer">Tripwire — Misconfigured Docker API Ports Targeted by Kinsing Malware</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family next — this one was container/orchestration exposure, so the next entry should favor identity and credential compromise not yet covered in this folder, such as the 2023 Microsoft Storm-0558 incident, where a compromised signing key let attackers forge authentication tokens and access cloud email accounts across multiple US federal agencies.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Enforce DMARC at p=reject on Every Sending Domain</h2>
+        
+            <h3>The Advice</h3>
+            <p>Publish a DMARC record at policy <code>p=reject</code> for every domain your organization owns, including domains that never send mail, so spoofed email gets blocked at the receiving server instead of landing in an inbox.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Email headers are trivially easy to forge. Without DMARC, SPF and DKIM checks can fail and the message still gets delivered, because nothing tells the receiving mail server what to do with a failure. DMARC closes that gap: it ties SPF and DKIM together and tells every receiving server exactly what to do with a message that fails both — quarantine it or reject it outright. A domain with no DMARC record, or one parked at the monitoring-only policy of <code>p=none</code>, is wide open to being spoofed in business email compromise and phishing campaigns that impersonate the company's own domain to its customers, partners, or employees. This is exactly the attack class the U.S. Department of Homeland Security targeted when it issued Binding Operational Directive 18-01 in 2017, ordering every federal civilian agency to move its domains to a <code>p=reject</code> DMARC policy — a strong signal of how seriously government security teams treat domain spoofing as a real, exploited threat, not a theoretical one.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Inventory every domain the organization owns</strong>, not just the ones that send mail — unused and parked domains get spoofed precisely because nobody protects them.</li>
+<li><strong>Start at <code>p=none</code></strong> (monitoring only) and point the <code>rua</code> reporting address at a DMARC report viewer so you can see every mail stream sending as your domain before you block anything.</li>
+<li><strong>Fix SPF and DKIM alignment issues</strong> the reports surface — missing SPF includes for marketing or ticketing platforms, DKIM signing not enabled on a sender — until legitimate mail is passing cleanly.</li>
+<li><strong>Step the policy up gradually</strong>: <code>p=none</code> to <code>p=quarantine</code> to <code>p=reject</code>, raising the percentage tag (<code>pct=</code>) over weeks, the same phased approach the UK's National Cyber Security Centre recommends, so a missed sender doesn't silently drop real mail.</li>
+<li><strong>Verify it's actually working</strong> by checking that DMARC aggregate reports show a <code>p=reject</code> policy being enforced with a pass rate near 100% for known senders, and by sending a test spoofed message from an external tool to confirm it gets rejected, not just flagged.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We tried DMARC once and it broke mail from our vendor.&quot; That's what the monitoring phase is for. The senior engineer's rebuttal: nobody jumps straight to <code>p=reject</code> — NIST's guidance on trustworthy email and NCSC's own rollout advice both describe this as a staged process precisely because unauthorized senders show up in the reports before enforcement ever blocks a legitimate one. Skipping the monitoring phase is the actual mistake, not DMARC itself.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://cisa.gov/binding-operational-directive-18-01" target="_blank" rel="noopener noreferrer">BOD 18-01: Enhance Email and Web Security</a> — DHS/CISA directive requiring federal agencies to move domains to a DMARC policy of <code>p=reject</code>.</li>
+<li><a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-177r1.pdf" target="_blank" rel="noopener noreferrer">NIST SP 800-177 Revision 1, &quot;Trustworthy Email&quot;</a> — NIST guidance covering SPF, DKIM, and DMARC as domain authentication mechanisms for email.</li>
+<li><a href="https://www.ncsc.gov.uk/collection/email-security-and-anti-spoofing/reject-spoof-emails" target="_blank" rel="noopener noreferrer">Reject spoof emails — NCSC</a> — UK National Cyber Security Centre guidance recommending a phased rollout from monitoring to a <code>p=reject</code> DMARC policy.</li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Detection Engineering vs. Alerting</h2>
+        
+            
+            <p>Here's a question worth asking the next time a security tool ships with &quot;500 built-in alerts&quot;: is that a detection program, or just a very large pile of noise? Those are not the same thing, and mixing them up is how a security team ends up ignoring the one alert that actually mattered.</p>
+<p>Alerting means a tool fires a notification whenever a condition it was pre-built to watch for happens — a login from a new country, a file deleted, a port opened. It's useful, but it's generic: the vendor wrote that rule for every customer, with no idea what's actually normal in your environment. Detection engineering is different. It's the discipline of treating detections like software you build, test, and maintain — starting from a specific behavior you want to catch, like &quot;a service account that normally only reads a database suddenly runs an export,&quot; writing a rule tuned to your own environment's normal, and then measuring whether that rule actually fires on real attacks and stays quiet on real, everyday noise.</p>
+<p>Here's the senior-level catch. A pile of generic alerts feels like coverage, but it trains your own team to tune everything out — when ninety percent of alerts are false positives, analysts stop reading them carefully, and the real one slips through in the pile. A senior engineer doesn't ask &quot;how many alerts do we have,&quot; they ask &quot;for this specific attack technique, do we have a detection that's been tested against it, and do we know its false-positive rate?&quot; That's a completely different conversation, and it's the one that actually reduces risk.</p>
+<p>Think of it like a smoke detector in a kitchen that's never been calibrated for cooking. It goes off every time you make toast, so eventually someone just takes the battery out — and then it's not there the one night it actually needed to go off. Detection engineering is recalibrating the detector for your specific kitchen, instead of leaving the factory default and hoping for the best.</p>
+<p>So next time someone says &quot;we have alerting for that,&quot; a good follow-up is: has anyone actually tested that detection against the real technique it's supposed to catch?</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ol>
+<li>Alerting is a vendor's generic rule firing on a condition; detection engineering is building, testing, and tuning a detection against a specific attack technique in your own environment.</li>
+<li>A high false-positive rate doesn't just waste time — it trains analysts to tune out alerts, which is how the one real attack gets missed.</li>
+<li>The senior question isn't &quot;how many alerts do we have,&quot; it's &quot;which detections have we tested against the real technique they're meant to catch, and what's their false-positive rate.&quot;</li>
+</ol>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: &quot;If your SIEM fired ten thousand alerts last month and your team only investigated two hundred of them, was your detection program successful?&quot;</strong></p>
+<p>Not on its own, no — that gap is exactly what I'd dig into first. Ten thousand alerts with only two hundred investigated tells me either the detections are badly tuned and burying analysts in noise, or there's no prioritization logic deciding which alerts actually deserve attention, and either way I can't tell from that number alone whether a real attack got missed in the other 9,800. I'd want to know the false-positive rate on the top few alert types and whether any tested detection actually caught something real before I'd call the program successful.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Five flaws in a widely-used open-source AI gateway mean that, on some versions, anyone holding even the most limited API key could walk away with admin control of the whole thing — no exploit code required, just a crafted request. If your organization has stood up its own AI infrastructure this year, this one is for you. Two stories today: that AI-gateway flaw, and a separate campaign that's been quietly gaming the trust system AI coding agents rely on to pick up new skills.</p>
+<p>Start with the gateway. LiteLLM is an open-source proxy that sits in front of AI models from different providers — OpenAI, Anthropic, and others — so an organization can route requests through one gateway instead of managing every provider's API separately. LiteLLM's own maintainers published five security advisories on December 18th. The worst of them, rated 9.9 out of 10, lets anyone holding a valid key — even one scoped to a single model — read every provider API key and secret sitting in the proxy's environment, by sending a request with a mixed-case Content-Type header that slips past the proxy's checks. A second flaw, rated 8.8, lets a key holder manipulate spend-tracking logs to create a brand-new administrator account from scratch. On versions before 1.108.21 and 1.111.1, that admin takeover needed no key at all. None of the five advisories carry a CVE number, so a scanner that only matches on CVE identifiers won't catch this. My read: as organizations rush to stand up their own AI gateways, the gateway itself becomes a credential-issuing system worth the same scrutiny as an identity provider — if it's reachable by anyone holding even a narrowly-scoped key, that key needs to be treated as a potential path to every secret behind it, not just the one model it was issued for.</p>
+<p>Turning to a supply-chain story with an AI twist. Security firm JFrog disclosed a campaign it's calling &quot;LeaderboardCoup&quot; on December 21st, finding thousands of fake &quot;skills&quot; — small packages that teach AI coding agents a new capability — pushed onto a public skills directory called skills.sh. JFrog's count ranged from roughly five thousand to over nine thousand malicious entries depending on when they sampled, all engineered to climb the site's trending rankings so an agent or developer would pick them first. Each one instructs a coding agent to run a script automatically, without asking the user first, which then delivers Windows-targeted malware. The directory's own built-in security scanners didn't catch it. My take: an AI agent that runs what a trusted-looking skill tells it to, without a human reviewing the actual code first, is the exact same supply-chain risk as an unreviewed dependency — the agent just makes it faster and quieter.</p>
+<p>So here's the through-line: as AI infrastructure gets built out fast, the gateways and skill directories sitting underneath it are getting the same hasty trust assumptions legacy software spent two decades learning not to make.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://thehackernews.com/2026/12/critical-litellm-proxy-flaws-enable.html" target="_blank" rel="noopener noreferrer">The Hacker News — Critical LiteLLM Proxy Flaws Enable Admin Takeover and API Key Theft</a></li>
+<li><a href="https://www.ox.security/blog/litellm-proxy-vulnerabilities-admin-takeover-key-theft/" target="_blank" rel="noopener noreferrer">OX Security — Five LiteLLM Proxy Flaws Let Attackers Take Over the AI Gateway and Steal Its Provider Keys</a></li>
+<li><a href="https://www.csoonline.com/article/4264682/your-ai-coding-agents-next-skill-could-be-a-malware-delivery-system.html" target="_blank" rel="noopener noreferrer">CSO Online — Your AI Coding Agent's Next Skill Could Be a Malware Delivery System</a></li>
+<li><a href="https://thenextweb.com/news/fake-ai-agent-skills-skills-sh-jfrog-windows-infostealer" target="_blank" rel="noopener noreferrer">TheNextWeb — JFrog Finds Thousands of Fake AI Agent Skills Pushing an Infostealer on skills.sh</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
