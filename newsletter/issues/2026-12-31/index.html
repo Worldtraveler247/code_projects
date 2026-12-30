@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Thursday, December 31, 2026: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Dec 31, 2026</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Thursday, December 31, 2026</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>Capital One AWS SSRF Breach</h2>
+        
+            
+            <p>A misconfigured firewall, a cloud metadata service that was never supposed to be reachable from the internet, and one overly generous set of permissions — that's all it took for a single attacker to pull the personal data of more than one hundred million people out of one of the largest banks in the country. Here's how a server-side request forgery vulnerability at Capital One turned into one of the most studied cloud breaches in history, and why regulators ultimately blamed the bank's own architecture, not just the attacker.</p>
+<p>In March of 2019, a former Amazon Web Services employee named Paige Thompson exploited a misconfigured open-source web application firewall that Capital One had deployed in front of its AWS environment. Here's the chain: the firewall itself had been granted an IAM role — an AWS identity with a defined set of permissions — far broader than it needed for its actual job. Thompson used a server-side request forgery, or SSRF, meaning she tricked that firewall into making requests on her behalf, and pointed it at AWS's instance metadata service, an internal address every cloud instance can normally reach to fetch its own configuration and temporary credentials. Because nothing was blocking that path, the firewall's own overprivileged credentials came right back to her. From there, she used those credentials to list and pull data out of dozens of Capital One's Amazon S3 storage buckets.</p>
+<p>Here's what made it land so hard: those credentials weren't scoped narrowly to one task. They could read far more than the firewall itself ever needed, which is what let one SSRF bug turn into access across a huge swath of Capital One's cloud data in a single incident — roughly one hundred million people in the US and six million in Canada, including Social Security numbers and linked bank account numbers for a smaller subset of those people.</p>
+<p>Capital One didn't catch this internally. The company only learned about it in July 2019, when an outside tipster emailed its responsible disclosure program after finding data Thompson had posted publicly online. That gap — months between the intrusion and detection, and detection coming from outside the company rather than from its own monitoring — became one of the central findings when regulators stepped in a year later.</p>
+<p>In August 2020, the Office of the Comptroller of the Currency fined Capital One eighty million dollars, and the Federal Reserve separately issued a cease-and-desist order — both citing the bank's failure to establish effective risk assessment before moving significant operations to the public cloud, and its failure to fix the gaps it already knew about. What limited the damage: Capital One did not store raw, usable credit card numbers in a form this access exposed — reporting is consistent that credit card account numbers themselves were not compromised — which capped the single most damaging category of data even as everything else got out.</p>
+<p>So what would a senior engineer take from this: a service's IAM permissions should match what that specific service does, not what's convenient to grant once and forget; a cloud metadata endpoint reachable from an SSRF-vulnerable app is a boundary failure waiting to happen; and if the first person to tell you about your own breach is someone outside your company, your monitoring already lost.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>March 2019</td>
+<td>Paige Thompson exploits the SSRF vulnerability in Capital One's misconfigured WAF and accesses AWS instance metadata and S3 buckets</td>
+</tr>
+<tr>
+<td>July 17, 2019</td>
+<td>An outside tipster emails Capital One's responsible disclosure program after finding exposed data posted online</td>
+</tr>
+<tr>
+<td>July 29, 2019</td>
+<td>Capital One publicly discloses the breach; the FBI arrests Paige Thompson the same day</td>
+</tr>
+<tr>
+<td>August 2019</td>
+<td>A federal grand jury indicts Thompson on wire fraud and computer data theft charges</td>
+</tr>
+<tr>
+<td>August 6, 2020</td>
+<td>The OCC assesses an $80 million civil penalty; the Federal Reserve separately issues a cease-and-desist order</td>
+</tr>
+<tr>
+<td>June 2022</td>
+<td>A Seattle jury convicts Thompson of wire fraud and unauthorized computer access, acquitting her on identity-theft counts</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The web application firewall's IAM role held far more permission than its function required</td>
+<td>AC-6 — Least Privilege</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The firewall was exploitable via SSRF, letting attacker-controlled input trigger outbound requests the application never validated</td>
+<td>SI-10 — Information Input Validation</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The cloud instance metadata service was reachable from an internet-facing, SSRF-vulnerable application with no compensating boundary control</td>
+<td>SC-7 — Boundary Protection</td>
+</tr>
+<tr>
+<td>4</td>
+<td>No internal monitoring caught months of large-scale S3 data access before an outside tipster reported it</td>
+<td>AU-6 / SI-4 — Audit Review, Analysis, and Reporting / System Monitoring</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A known misconfiguration in cloud security controls persisted without a periodic configuration review catching it</td>
+<td>CM-6 — Configuration Settings</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Detection and breach notification depended on an external party rather than the organization's own incident-handling process</td>
+<td>IR-4 — Incident Handling</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Capital One's reporting, and the regulators who reviewed the incident, are consistent that usable credit card account numbers were not exposed in this breach — the bank's handling of that specific data category limited the single most damaging kind of loss, even though Social Security numbers and linked bank account numbers for a smaller subset of victims were. That's worth naming in an interview specifically because it shows data-handling design, not luck: narrowing what a given store of data can actually be turned into by an attacker is a control in its own right, separate from and in addition to access control.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.occ.treas.gov/news-issuances/news-releases/2020/nr-occ-2020-101.html" target="_blank" rel="noopener noreferrer">OCC — News Release 2020-101: OCC Assesses Civil Money Penalty Against Capital One</a> (primary)</li>
+<li><a href="https://www.federalreserve.gov/newsevents/pressreleases/enforcement20200806a.htm" target="_blank" rel="noopener noreferrer">Federal Reserve — Enforcement Action Against Capital One Financial Corporation</a> (primary)</li>
+<li><a href="https://www.bankingdive.com/news/capital-one-to-pay-80m-penalty-over-2019-data-breach/583060/" target="_blank" rel="noopener noreferrer">Banking Dive — Capital One to pay $80M penalty over 2019 data breach</a></li>
+<li><a href="https://www.cbsnews.com/news/capital-one-hack-credit-card-applications-settlement" target="_blank" rel="noopener noreferrer">CBS News — Capital One to pay $80 million fine for 2019 hack that exposed 100 million accounts</a></li>
+<li><a href="https://www.securityweek.com/capital-one-fined-80-million-data-breach/" target="_blank" rel="noopener noreferrer">SecurityWeek — Capital One Fined $80 Million Over Data Breach</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> A different family next — today was cloud misconfiguration and IAM, so the next entry should favor an operational or change-management failure not yet covered in this folder, such as the July 2024 CrowdStrike Falcon channel-file outage, where a faulty content update — not an adversary — took down millions of Windows systems worldwide.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Build and Monitor Break-Glass Emergency Access Accounts</h2>
+        
+            <h3>The Advice</h3>
+            <p>Maintain at least two break-glass emergency access accounts, excluded from your normal sign-in policies, and alert your security team the instant either one is used.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>Break-glass accounts exist for the day your normal path to admin access breaks: your multi-factor authentication provider has an outage, a conditional access policy change accidentally blocks every administrator, or your identity federation goes down. Without a separate, policy-exempt emergency account, the very systems you'd use to fix the problem are the systems that are broken — you're locked out of your own tenant with no way back in. This is a known incident class across cloud identity platforms: an organization pushes a sign-in restriction or an MFA policy change, it applies to every admin account including the ones that would normally undo it, and the organization is left unable to administer its own directory until support intervenes. A tested break-glass account turns that outage into a short delay instead of a full lockout. The other failure mode is the opposite problem: a break-glass account that sits unmonitored is a standing, high-privilege account an attacker would love to find, because nobody is watching it.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Create at least two dedicated emergency access accounts.</strong> Make them cloud-only — not synced or federated from on-premises directory — and not tied to any individual person, so they survive both infrastructure outages and staff turnover.</li>
+<li><strong>Assign the privileged role permanently and directly</strong>, not through a group or an approval-based elevation workflow, so the account still works when the systems that grant temporary privilege are themselves unavailable.</li>
+<li><strong>Use a different authentication method than your standard admins</strong>, such as a separate hardware security key, and store the credentials offline with split knowledge (for example, a sealed envelope in a safe, or two people each holding half the password) so no single person can misuse the account alone.</li>
+<li><strong>Explicitly exclude these accounts from every policy that can block or restrict sign-in</strong>, including conditional access policies — a misconfigured policy locking out your lockout fix defeats the entire point.</li>
+<li><strong>Verify it's actually working, not just configured</strong>: test an interactive sign-in with each account on a set schedule (quarterly is a common cadence), and confirm that a real-time alert fires to your security team the moment either account authenticates, every time, test or real.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We already have several global administrators — isn't that redundant with break-glass accounts?&quot; The senior engineer's rebuttal: your regular admin accounts are exactly the ones that get caught together when multi-factor authentication, single sign-on, or a conditional access policy breaks, because they're all subject to the same rules. Break-glass accounts work precisely because they're deliberately outside those rules. The tradeoff isn't redundancy, it's that a handful of unmonitored exceptions turn into a backdoor — which is why the alerting and the scheduled testing aren't optional extras, they're what keeps the exception honest.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://learn.microsoft.com/azure/active-directory/roles/security-emergency-access" target="_blank" rel="noopener noreferrer">Manage emergency access accounts in Microsoft Entra ID</a> — Microsoft's first-party guidance to create at least two cloud-only emergency access accounts not synced from on-premises, exclude them from sign-in-blocking conditional access policies, give at least one a distinct MFA method, and monitor and test sign-in regularly.</li>
+<li><a href="https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final" target="_blank" rel="noopener noreferrer">NIST SP 800-53 Rev. 5, Security and Privacy Controls for Information Systems and Organizations</a> — the official NIST control catalog, which includes control enhancement AC-2(2), Automated Temporary and Emergency Account Management, governing how temporary and emergency accounts are managed and time-boxed.</li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>Two authentication-bypass vulnerabilities just landed on the federal government's must-patch list on the same day, and if you're responsible for any internet-facing appliance, both belong on your radar before the new year. Two stories today: a critical flaw in a VPN appliance already being used by ransomware crews, and a far more obscure bug that turns an old-school terminal emulator into a doorway past your network's boundary.</p>
+<p>Start with the VPN story. On December 28th, the Cybersecurity and Infrastructure Security Agency — CISA — added a critical authentication bypass in SonicWall's SMA 1000 series to its Known Exploited Vulnerabilities catalog, the government's official list of flaws attackers are using right now. The flaw, tracked as CVE-2026-152654 and scored 9.8 out of 10, sits in the management REST API of this secure remote-access appliance, and lets an attacker skip the login entirely. SonicWall first disclosed it on December 17th, and within days multiple security firms, including Sophos and Dark Reading, were tracing active exploitation back to ransomware operators, the Inc group among them. Federal civilian agencies now have until December 31st to patch it. My read: this is the same product line that had two actual zero-days added to the KEV catalog back in July. When the same remote-access appliance keeps showing up on this list, the lesson isn't &quot;patch this one bug&quot; — it's that your organization needs a plan for retiring or isolating that entire class of device, not just patching it each time it's in the news.</p>
+<p>Next up, something far less glamorous. In that same December 28th batch, CISA also added a flaw in Rocket Software's Terminal Emulator Web Edition — a tool plenty of organizations still use to connect modern systems to decades-old mainframe applications. This one, CVE-2026-155261, is missing authentication on a WebSocket interface entirely, meaning an attacker who can reach it can enumerate and open connections to internal hosts and networks that should never have been reachable from outside in the first place. My take: nobody budgets time to audit the legacy terminal emulator sitting quietly between your web tier and your mainframe — until the day it turns out to be the one thing standing between the internet and a network segment nobody remembers is exposed.</p>
+<p>So here's the through-line: both of today's additions are authentication failures on edge-facing tools, old and new, and both became someone's entry point the moment nobody was watching them closely enough.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA — Known Exploited Vulnerabilities Catalog</a></li>
+<li><a href="https://www.bleepingcomputer.com/news/security/cisa-sonicwall-sma1000-flaws-now-exploited-by-ransomware-gangs/" target="_blank" rel="noopener noreferrer">BleepingComputer — CISA: SonicWall SMA1000 flaws now exploited by ransomware gangs</a></li>
+<li><a href="https://www.securityweek.com/recent-sonicwall-vulnerabilities-exploited-in-ransomware-attacks/" target="_blank" rel="noopener noreferrer">SecurityWeek — Recent SonicWall Vulnerabilities Exploited in Ransomware Attacks</a></li>
+<li><a href="https://www.sophos.com/en-us/blog/sonicwall-sma1000-vulnerabilities-in-active-exploitation" target="_blank" rel="noopener noreferrer">Sophos — SonicWall SMA1000 Vulnerabilities in Active Exploitation</a></li>
+<li><a href="https://securityonline.info/cisa-kev-sonicwall-movable-type-rocket/" target="_blank" rel="noopener noreferrer">SecurityOnline — CISA Adds Exploited SonicWall, Movable Type, and Rocket Terminal Emulator Flaws to KEV</a></li>
+<li><a href="https://cve.report/CVE-2026-155261" target="_blank" rel="noopener noreferrer">CVE Report — CVE-2026-155261 (Rocket Terminal Emulator Web Edition)</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
