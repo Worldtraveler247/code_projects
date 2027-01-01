@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self' data:; form-action https://buttondown.com; base-uri 'none'; object-src 'none'">
+    <meta name="description" content="The Daily Brief for Saturday, January 2, 2027: security incidents, senior security advice, engineering explainers, and tech news.">
+    <title>The Daily Brief · Jan 2, 2027</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../../../style.css">
+    <link rel="stylesheet" href="../../newsletter.css">
+</head>
+<body class="brief-page">
+    <a href="#main-content" class="skip-nav">Skip to main content</a>
+    <nav class="brief-nav">
+        <a href="../../../index.html">← App Hub</a>
+        <a href="../../">All issues</a>
+    </nav>
+    
+<header class="brief-masthead">
+    <p class="brief-eyebrow">THE DAILY BRIEF</p>
+    <h1>Saturday, January 2, 2027</h1>
+    <ol class="brief-toc">
+        <li><a href="#current-events">Current Events</a></li><li><a href="#security-advice">Senior Security Advice</a></li><li><a href="#talk-track">Senior Talk Tracks</a></li><li><a href="#tech-news">Tech News</a></li>
+    </ol>
+</header>
+<main id="main-content" class="brief">
+    
+    <article class="brief-section" id="current-events">
+        <p class="brief-kicker">Current Events</p>
+        <h2>The XZ Utils Backdoor</h2>
+        
+            
+            <p>Picture a single unpaid maintainer, burned out, running one of the most widely used compression libraries on Linux — and a &quot;helpful&quot; contributor who spent two and a half years building trust before planting a backdoor inside it.</p>
+<p>Here's what happened, in two sentences: over roughly 2021 to 2024, a persona using the name &quot;Jia Tan&quot; social-engineered their way into co-maintainership of XZ Utils, then used that trust to slip obfuscated, malicious code into the official release tarballs — not the public Git repo — for versions 5.6.0 and 5.6.1. That code hijacked liblzma to intercept SSH authentication on affected systems, and it was caught only because a PostgreSQL developer, Andres Freund, noticed SSH logins were half a second slower than they should be.</p>
+<p>Walk the chain with me. First, the campaign. Starting around late 2021, sock-puppet accounts pressured the sole maintainer, Lasse Collin, complaining that the project was stalled and needed new blood. &quot;Jia Tan&quot; had already been submitting legitimate patches, building a believable contributor history. By 2022, Collin — dealing with real personal burnout — started handing off commit access. By early 2023, Jia Tan was a trusted co-maintainer with release authority.</p>
+<p>Second, the payload. The malicious code wasn't in the source you'd read on GitHub. It was smuggled into the release tarball's build scripts, which unpacked a disguised, corrupted test file during compilation to patch in a hidden object file. That object file hooked glibc's IFUNC resolver mechanism to intercept a function used during RSA signature verification in OpenSSH — specifically reachable because many distros link libsystemd into sshd for notify support, and libsystemd pulls in liblzma. The result: an attacker holding the right key could smuggle a payload through SSH pre-authentication, on affected systems, as the user running sshd — usually root.</p>
+<p>Third, the catch. Freund wasn't hunting for a backdoor. He was debugging a performance regression — sshd using more CPU than expected — and that curiosity led him to liblzma, and from there to the obfuscated code. He posted it to the oss-security mailing list on March 29, 2024.</p>
+<p>Root cause wasn't a coding bug. It was a trust and process failure: a single maintainer with no backup, no independent release review, and a build system that could diverge from source control without anyone noticing.</p>
+<p>What held: the backdoor hadn't reached stable distributions yet. It landed only in Fedora Rawhide, Fedora 41, and a few rolling-release and testing channels — Debian testing/unstable, openSUSE Tumbleweed, Kali — because the malicious versions were so new. RHEL, Ubuntu LTS, and Debian stable were never affected, precisely because conservative, staged package promotion kept bleeding-edge releases out of production. That's the senior move here: version pinning and deliberate lag between upstream release and enterprise distribution isn't slowness, it's a control.</p>
+<p>What a senior engineer changes: stop trusting upstream tarballs just because they come from the &quot;official&quot; maintainer, and start verifying that release artifacts match what's actually in source control. Teams that got this right already build from vendored, hash-pinned source rather than arbitrary upstream release scripts. In a RHEL 9 or Podman lab, that means diffing a package's build input against its tagged Git source, and reviewing configure-script and build-time binary blobs as a CM-3 change-control gate — the same rigor you'd apply to a pull request, applied to your dependency pipeline.</p>
+
+        
+            <h3>Timeline</h3>
+            <table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>~late 2021 – 2022</td>
+<td>Sock-puppet accounts (&quot;Jigar Kumar&quot; and others) pressure maintainer Lasse Collin to add a co-maintainer; &quot;Jia Tan&quot; (account active since Jan 2021) builds contributor history with legitimate patches</td>
+</tr>
+<tr>
+<td>2022–2023</td>
+<td>Collin grants Jia Tan increasing commit and release access; reporting (research.swtch.com timeline) notes Collin cites personal/mental-health strain</td>
+</tr>
+<tr>
+<td>February 24, 2024</td>
+<td>XZ Utils 5.6.0 released, containing the first backdoored build scripts</td>
+</tr>
+<tr>
+<td>March 9, 2024</td>
+<td>XZ Utils 5.6.1 released, with refinements to the backdoor</td>
+</tr>
+<tr>
+<td>March 28–29, 2024</td>
+<td>Andres Freund, investigating anomalous SSH login latency and CPU usage, traces the cause to liblzma</td>
+</tr>
+<tr>
+<td>March 29, 2024</td>
+<td>Freund posts disclosure to the oss-security mailing list; Red Hat, CISA, and distro vendors issue advisories same day</td>
+</tr>
+<tr>
+<td>March 29, 2024</td>
+<td>CVE-2024-3094 assigned; CVSS base score 10.0 (AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H)</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>Control Failures</h3>
+            <table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>NIST SP 800-53 Rev 5 Control Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single point of maintainer trust; no independent review before granting co-maintainer/release authority</td>
+<td>AC-6 (Least Privilege)</td>
+</tr>
+<tr>
+<td>Build artifacts (release tarballs) diverged from reviewed source in Git, with no detection</td>
+<td>CM-3 (Configuration Change Control)</td>
+</tr>
+<tr>
+<td>No verification that shipped binaries/build scripts matched audited source</td>
+<td>SA-11 (Developer Testing &amp; Evaluation) / SA-12 (Supply Chain Protection)</td>
+</tr>
+<tr>
+<td>No automated review of obfuscated build-time object files or test fixtures pulled into the build</td>
+<td>SI-7 (Software, Firmware, and Information Integrity)</td>
+</tr>
+<tr>
+<td>No routine scanning of upstream dependency releases before promotion into distro repos</td>
+<td>RA-5 (Vulnerability Scanning)</td>
+</tr>
+<tr>
+<td>No logging/alerting on anomalous sshd resource use that could have surfaced the issue earlier</td>
+<td>AU-6 (Audit Review, Analysis, and Reporting)</td>
+</tr>
+</tbody>
+</table>
+
+        
+            <h3>What Held</h3>
+            <p>Enterprise and LTS distributions — RHEL, Ubuntu LTS, Debian stable — were never exposed, because their package-promotion process kept new upstream releases in staging/testing channels for a deliberate soak period before reaching production repos. Fedora Rawhide and a handful of rolling-release distros (openSUSE Tumbleweed, Kali, Debian unstable/testing) absorbed the backdoor precisely because they track upstream closely. Naming this distinction matters in an interview: it shows you understand that staged, deliberate release cadence is itself a security control (a form of CM-2/CM-3 discipline), not just operational caution — defense-in-depth isn't only technical hardening, it's also process friction that buys detection time.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://www.openwall.com/lists/oss-security/2024/03/29/4" target="_blank" rel="noopener noreferrer">Andres Freund's original disclosure — oss-security mailing list, March 29, 2024 (primary)</a></li>
+<li><a href="https://access.redhat.com/security/cve/CVE-2024-3094" target="_blank" rel="noopener noreferrer">Red Hat — CVE-2024-3094 (primary vendor advisory/CVE record)</a></li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2024-3094" target="_blank" rel="noopener noreferrer">NVD — CVE-2024-3094 record (primary)</a></li>
+<li><a href="https://www.cisa.gov/news-events/alerts/2024/03/29/reported-supply-chain-compromise-affecting-xz-utils-data-compression-library-cve-2024-3094" target="_blank" rel="noopener noreferrer">CISA Alert — Reported Supply Chain Compromise Affecting XZ Utils Data Compression Library, CVE-2024-3094, March 29, 2024 (primary)</a></li>
+<li><a href="https://research.swtch.com/xz-timeline" target="_blank" rel="noopener noreferrer">Russ Cox — &quot;Timeline of the xz open source attack&quot; (research.swtch.com)</a></li>
+<li><a href="https://www.rapid7.com/blog/post/2024/04/01/etr-backdoored-xz-utils-cve-2024-3094/" target="_blank" rel="noopener noreferrer">Rapid7 — &quot;Backdoored XZ Utils (CVE-2024-3094)&quot;</a></li>
+</ul>
+<p><strong>Tomorrow's Thread:</strong> Day 107 moves to identity/credential compromise — the Okta support-system breach, where stolen session tokens from a compromised customer-support environment let attackers pivot into downstream tenant accounts.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="security-advice">
+        <p class="brief-kicker">Senior Security Advice</p>
+        <h2>Enable VPC Flow Logs in Every VPC</h2>
+        
+            <h3>The Advice</h3>
+            <p>Turn on VPC Flow Logs in every VPC, in every account and region, and route them to a place your team actually queries during an investigation, not just a bucket nobody opens.</p>
+
+        
+            <h3>Why It Matters</h3>
+            <p>VPC Flow Logs capture metadata about the IP traffic crossing the network interfaces in a Virtual Private Cloud: source and destination IP, port, protocol, byte count, and whether a security group or network ACL accepted or rejected the packet. Without them, a network boundary has no memory. When an incident responder needs to answer &quot;what did this compromised instance talk to, and for how long,&quot; the only honest answer without flow logs is &quot;we don't know.&quot; That blind spot matters most during lateral movement: an attacker who lands on one host and starts probing internal subnets, or exfiltrating data to an external IP on an unusual port, leaves no trace in application logs or CloudTrail, because CloudTrail records API calls, not network packets. Flow logs are the layer that catches what the API-level audit trail cannot see. This is exactly the kind of gap that shows up in cloud breach post-mortems: the intrusion itself is reconstructed from flow data after the fact, because nothing was capturing it at the time.</p>
+
+        
+            <h3>How to Implement It</h3>
+            <ol>
+<li><strong>Enable flow logs at the VPC level, everywhere, as code.</strong> Deploy through Terraform, CloudFormation StackSets, or an AWS Organizations-level policy so new VPCs and new accounts inherit logging automatically instead of depending on someone remembering a manual step.</li>
+<li><strong>Capture ALL traffic, not just REJECT.</strong> Early compliance checklists focused on rejected packets, but accepted traffic is just as important for reconstructing what an attacker actually did once they were inside.</li>
+<li><strong>Centralize the logs outside the account being monitored</strong> — to a dedicated log-archive account's S3 bucket or CloudWatch Logs — so a compromised account's own attacker can't quietly disable or delete the evidence of their own activity.</li>
+<li><strong>Verify it's actually working, not just enabled:</strong> in a test VPC, generate deliberate traffic to a known external IP, then confirm the corresponding flow log record shows up within the expected delivery window. An &quot;enabled&quot; flag in the console is not proof that records are landing.</li>
+<li><strong>Correlate, don't read in isolation.</strong> Flow logs show metadata, not packet contents, and a REJECT entry doesn't always mean a security group caused it. Pair flow logs with CloudTrail and application logs in your SIEM so an analyst can go from &quot;unusual outbound connection&quot; to &quot;caused by this API call, by this identity&quot; in one query.</li>
+</ol>
+
+        
+            <h3>The Pushback You&#39;ll Hear</h3>
+            <p>&quot;We already have CloudTrail everywhere — isn't that enough logging?&quot; The senior engineer's rebuttal: CloudTrail records control-plane API calls — who created or modified what. It has no visibility into the data-plane traffic actually moving across the network. An attacker using a valid, stolen credential to move laterally between EC2 instances generates almost no CloudTrail activity at all, but it generates flow log records every time. The two logs answer different questions, and an investigation missing either one has a blind spot.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html" target="_blank" rel="noopener noreferrer">Logging IP traffic using VPC Flow Logs</a> — AWS's first-party VPC User Guide describing what flow logs capture (source/destination IP, port, protocol, accept/reject decisions) and that they can be applied at the VPC, subnet, or interface level.</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/monitoring.html" target="_blank" rel="noopener noreferrer">Monitoring your VPC</a> — AWS's first-party documentation describing flow logs as part of the standard VPC monitoring toolkit, noting they are collected outside the network traffic path so they don't affect throughput or latency.</li>
+<li>CIS Amazon Web Services Foundations Benchmark, &quot;Ensure VPC flow logging is enabled in all VPCs&quot; (control numbered 3.7–3.9 or 4.7 depending on benchmark version) — the widely used CIS control requiring flow logs be enabled across every VPC as a baseline detective control.</li>
+</ul>
+
+        
+    </article>
+    
+    <article class="brief-section" id="talk-track">
+        <p class="brief-kicker">Senior Talk Tracks</p>
+        <h2>Why Rollback Beats a Hotfix</h2>
+        
+            
+            <p>When something breaks in production, there are two instincts. One is to jump in and patch the broken code right there, live, on the spot — that's called a hotfix. The other is to just undo the last change and go back to the version that was working an hour ago — that's a rollback. Today I want to talk about why, almost every time, the senior move is rollback first, fix second — and the one case where that rule flips.</p>
+<p>Here's why it matters. When production is on fire, you are stressed, you are being watched, and you are working with partial information. That is the worst possible moment to write a brand-new, unreviewed line of code and push it straight to your customers. A rollback doesn't ask you to be clever under pressure — it just restores a version you already know worked, because it was running five minutes ago. A hotfix adds a second untested change on top of an already-broken system, and now if something's still wrong, you don't know which change caused it.</p>
+<p>But here's the senior nuance a junior engineer misses: rollback isn't automatically safe. If the bad deploy included a database migration — say it added a new required field that the old code doesn't know how to skip — rolling the application back can break things worse, because the old code and the new database don't agree anymore. So the real skill isn't &quot;always roll back.&quot; It's being able to tell, in the first two minutes of an incident, whether this specific change is safe to undo, or whether undoing it would cause more damage than the bug itself.</p>
+<p>Think of a restaurant that serves a bad batch of soup. The manager's first move isn't to stand at the stove fixing the recipe while orders are still going out — it's to pull that dish off the menu right now, so no one else gets a bad bowl. You investigate what went wrong in the kitchen afterward, calmly, without customers waiting on you.</p>
+<p>So next time something breaks, here's a good way to open that conversation: &quot;Before we hotfix this in prod, can we roll back first and debug it off to the side?&quot;</p>
+
+        
+            <h3>Key Takeaways</h3>
+            <ul>
+<li>Rollback restores a state you already know worked; a hotfix introduces a brand-new, untested change at the worst possible moment to take that risk.</li>
+<li>The senior skill isn't &quot;always roll back&quot; — it's deciding in the first couple minutes whether this incident is rollback-safe or whether the change (like a database migration) makes rollback the riskier option.</li>
+<li>Teams that default to hotfixing under pressure tend to see repeat incidents, because the rushed fix becomes a second unproven change sitting in production.</li>
+</ul>
+
+        
+            <h3>Reader Question</h3>
+            <p><strong>Q: What do you do when the change you'd roll back includes a database migration that's already run?</strong></p>
+<p>A: I first check whether the migration is backward-compatible — did it only add something, like a new column or table, or did it drop or rename something the old code still depends on? If it's purely additive, I can usually roll back the application safely and clean up the schema later on my own timeline. If it's destructive, I don't roll back blind, because the old code would break against the new schema — in that case I forward-fix carefully instead, since rollback itself would be the riskier move.</p>
+
+        
+    </article>
+    
+    <article class="brief-section" id="tech-news">
+        <p class="brief-kicker">Tech News</p>
+        
+        
+            
+            <p>The Cybersecurity and Infrastructure Security Agency, or CISA, closed out the year by adding eight actively exploited vulnerabilities to its Known Exploited Vulnerabilities catalog in two separate batches, and together they show attackers going straight for the management layer. Here's what you need to know.</p>
+<p>First, on December 29, CISA added four flaws it says are already under attack. The most interesting one hits CAREL's &quot;boss&quot; building-automation supervisor software: a predictable credential generation bug, tracked as CVE-2026-149358, that lets an attacker work out the password for a privileged service account baked into the product. CAREL itself confirmed exploitation going back to November, before any patch existed. The same batch covers a file-access flaw in the GLPI help-desk platform and a code-injection bug in its GenericObject plugin. Federal civilian agencies had until January 1 — yesterday — to remediate all four under CISA's binding operational directive.</p>
+<p>Why this matters operationally: a predictable password isn't a coding mistake you catch in a diff, it's a design choice that ships a skeleton key into every deployment. A senior engineer's read here is that any &quot;service account&quot; or &quot;support account&quot; with a factory-set or algorithmically generated credential needs to be treated as a critical finding regardless of what the vendor's CVSS score says, because the blast radius is every unrotated instance in the field.</p>
+<p>Next up, turning to a story about the security tooling itself becoming the target. On December 30, CISA added three more flaws in Trellix's HX Console, the management console for its endpoint detection product. One is a server-side request forgery bug, CVE-2026-13403, rated a perfect 10 out of 10 on the Common Vulnerability Scoring System. The other two are authentication-bypass-by-spoofing flaws. According to Trellix's own advisory, attackers were exploiting these before CISA even listed them — Europe's equivalent catalog flagged them two weeks earlier.</p>
+<p>The takeaway: an endpoint detection console holds privileged, fleet-wide access by design, so a hole in it is worse than a hole in almost anything it protects. Teams that got this right already ring-fence their security consoles behind the same network controls they'd apply to a domain controller, not treat them as exempt because they're &quot;the security product.&quot;</p>
+<p>So here's the through-line: whether it's a guessable password in a building controller or a server-side request forgery bug in a detection console, attackers are going after the control plane.</p>
+
+        
+            <h3>Sources</h3>
+            <ul>
+<li><a href="https://content.govdelivery.com/accounts/USDHSCISA/bulletins/4380ca4" target="_blank" rel="noopener noreferrer">CISA Adds Eight Known Exploited Vulnerabilities to Catalog</a></li>
+<li><a href="https://securityaffairs.com/206939/security/u-s-cisa-adds-validator-pluginsglpi-genericobject-carel-boss-supervisors-and-teclib-glpi-flaws-to-its-known-exploited-vulnerabilities-catalog.html" target="_blank" rel="noopener noreferrer">U.S. CISA adds Validator, pluginsGLPI GenericObject, CAREL boss Supervisors, and Teclib GLPI flaws to its Known Exploited Vulnerabilities catalog</a></li>
+<li><a href="https://thehackernews.com/2026/12/cisa-flags-4-actively-exploited-flaws.html" target="_blank" rel="noopener noreferrer">CISA Flags 4 Actively Exploited Flaws</a></li>
+<li><a href="https://www.trellix.com/trust/security-update-for-trellix-hx-appliances/" target="_blank" rel="noopener noreferrer">Trellix Security Update for Trellix HX Appliances</a></li>
+</ul>
+
+        
+    </article>
+    
+    <section class="brief-subscribe" id="subscribe">
+    <h2>Get The Daily Brief by email</h2>
+    <p>One short email each morning. Unsubscribe anytime.</p>
+    <form action="https://buttondown.com/api/emails/embed-subscribe/cybercider" method="post">
+        <label for="bd-email">Email address</label>
+        <input type="email" name="email" id="bd-email" required autocomplete="email" placeholder="you@example.com">
+        <button type="submit">Subscribe</button>
+    </form>
+</section>
+</main>
+
+    <footer><p class="copyright">The Daily Brief · Eddie Camacho</p></footer>
+<!-- cf-web-analytics (managed by tools/inject_analytics.py) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f728a20b49cc4a0fbe02cde72f03301c"}'></script>
+</body>
+</html>
